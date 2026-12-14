@@ -36,8 +36,12 @@ exclude = ["src/websearch/_vendor"]
 select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
 ignore = ["E501"]
 
-[tool.ty]
-src = ["src"]
+[tool.ty.environment]
+python-version = "3.10"
+
+[tool.ty.src]
+include = ["src", "tests"]
+exclude = ["src/websearch/_vendor"]
 
 [tool.pytest.ini_options]
 addopts = "-m 'not integration'"
