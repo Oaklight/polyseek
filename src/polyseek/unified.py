@@ -220,7 +220,7 @@ class WebSearch:
         new_func.__annotations__["engine"] = narrowed_literal
         meta = getattr(original, "__tool_metadata__", None)
         if meta is not None:
-            new_func.__tool_metadata__ = dict(meta)
+            setattr(new_func, "__tool_metadata__", dict(meta))
         self.search = types.MethodType(new_func, self)  # type: ignore[method-assign]
 
     def _configured_engine_names(self) -> list[str]:
