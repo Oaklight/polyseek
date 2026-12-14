@@ -172,7 +172,7 @@ class BaseSearch(ABC):
 
         try:
             fetcher = Fetch()
-            result = fetcher.fetch_content(  # ty: ignore[missing-argument]
+            result = fetcher.fetch_content(
                 url,
                 timeout=timeout,
                 proxy=proxy,

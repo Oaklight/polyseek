@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._vendor.httpclient import Client
+from typing import cast
+
+from ._vendor.httpclient import Client, Response
 from ._vendor.soup import Soup
 
 
@@ -33,7 +35,7 @@ class Fetch:
         if proxy:
             client_kwargs["proxy"] = proxy
         with Client(**client_kwargs) as client:
-            resp = client.get(url, headers=headers)
+            resp = cast(Response, client.get(url, headers=headers))
             resp.raise_for_status()
             html = resp.text
         text = Soup(html).get_text(" ", strip=True)

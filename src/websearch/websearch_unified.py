@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import types
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Literal
+from typing import Literal, cast
 
 from toolregistry import ToolTag, tool_metadata
 from toolregistry import copy_tool_metadata as copy_declaration
@@ -345,7 +345,7 @@ class WebSearch:
         if not query or not query.strip():
             return []
 
-        engine = engine.lower().strip()
+        engine = cast(EngineName, engine.lower().strip())
 
         if engine == "auto":
             return self._search_auto(
