@@ -18,7 +18,6 @@ from .websearch_searxng import SearXNGSearch
 from .websearch_serper import SerperSearch
 from .websearch_tavily import TavilySearch
 from .websearch_unified import WebSearch
-from .websearch_yacy import YacySearch
 
 __all__ = [
     "BraveSearch",
@@ -34,6 +33,5 @@ __all__ = [
     "SerperSearch",
     "TavilySearch",
     "WebSearch",
-    "YacySearch",
     "__version__",
 ]

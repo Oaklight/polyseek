@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "websearch"
-description = "Standalone websearch providers (mwmbl, marginalia, yacy, brave, tavily, searxng, etc.)"
+description = "Standalone websearch providers (mwmbl, marginalia, brave, tavily, searxng, etc.)"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Oaklight", email = "oaklight@gmx.com" }]

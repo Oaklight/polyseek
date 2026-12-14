@@ -9,7 +9,6 @@ Providers (all usable without an API key except where noted):
 |---|---|---|---|
 | mwmbl | `mwmbl` | — | Community open index |
 | marginalia | `marginalia` | — | Deprecated public API; 503 = rate limit |
-| yacy | `yacy` | — | P2P; `YACY_BASE_URL` (comma list), `YACY_USER`/`YACY_PASS` |
 | searxng | `searxng` | `SEARXNG_URL` | Any SearXNG instance |
 | brave | `brave` | `BRAVE_API_KEY` | |
 | tavily | `tavily` | `TAVILY_API_KEY` | |
