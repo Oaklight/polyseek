@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "websearch"
+description = "Standalone websearch providers (mwmbl, marginalia, yacy, brave, tavily, searxng, etc.)"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Oaklight", email = "oaklight@gmx.com" }]
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = [
+    "toolregistry>=0.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "ruff", "ty", "pre-commit"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "websearch.__version__" }
+
+[tool.ruff]
+target-version = "py310"
+exclude = ["src/websearch/_vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "C4", "UP"]
+
+[tool.ty]
+src = ["src"]

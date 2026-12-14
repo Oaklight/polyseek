@@ -1,0 +1,71 @@
+name: CI
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+    paths-ignore:
+      - '*.md'
+      - 'LICENSE'
+      - '.github/pull_request_template.md'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'push' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            code:
+              - 'src/**'
+              - 'tests/**'
+              - 'pyproject.toml'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/ci.yml'
+            docker:
+              - 'Dockerfile'
+              - 'docker/**'
+              - '.github/workflows/ci.yml'
+
+  lint:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - run: pip install -e ".[dev]" --extra-index-url https://test.pypi.org/simple/ --prefer-binary
+      - uses: pre-commit/action@v3.0.1
+
+  test:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { python-version: ["3.10", "3.11", "3.12", "3.13"] } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "${{ matrix.python-version }}" }
+      - run: |
+          pip install -e ".[dev]" --extra-index-url https://test.pypi.org/simple/ --prefer-binary
+          pytest tests/ -v --tb=short
+
+  docker:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/build-push-action@v6
+        with: { context: ., push: false, tags: websearch:ci }
