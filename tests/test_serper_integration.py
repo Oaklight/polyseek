@@ -1,8 +1,8 @@
 """Integration test for Serper Search API using real API key from .env.
 
 Usage:
-    python -m pytest tests/websearch/test_serper_integration.py -v -s
-    python tests/websearch/test_serper_integration.py
+    python -m pytest tests/polyseek/test_serper_integration.py -v -s
+    python tests/polyseek/test_serper_integration.py
 """
 
 import os
@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 import pytest
 from dotenv import load_dotenv
 
-from websearch._vendor.structlog import setup_logging
-from websearch.websearch_serper import SerperSearch
+from polyseek._vendor.structlog import setup_logging
+from polyseek.engines.serper import SerperSearch
 
 logger = setup_logging(level="DEBUG", renderer="console")
 

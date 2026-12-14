@@ -1,4 +1,4 @@
-# websearch
+# polyseek
 
 Standalone web search providers for LLM agents, extracted from
 [toolregistry-hub](https://github.com/Oaklight/toolregistry-hub).
@@ -19,7 +19,7 @@ Providers (all usable without an API key except where noted):
 | github | `github` | `GITHUB_TOKEN` (optional) | |
 
 ```python
-from websearch import WebSearch
+from polyseek import WebSearch
 ws = WebSearch()
 print(ws.search("hello", count=5))
 ```
@@ -30,10 +30,10 @@ print(ws.search("hello", count=5))
 ## Install
 
 ```sh
-pip install websearch
+pip install polyseek
 ```
 
-Or from toolregistry-hub: `pip install toolregistry-hub[websearch]`.
+Or vendored into [toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) as a git submodule at `src/toolregistry_hub/polyseek` (zero runtime dependencies; the Hub attaches tool metadata itself).
 
 ## Dev
 

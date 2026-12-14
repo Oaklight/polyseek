@@ -10,7 +10,7 @@ Setup:
    export TAVILY_API_KEY="tvly-your-api-key-here"
 
 Usage:
-    from websearch_tavily import TavilySearch
+    from polyseek.engines.tavily import TavilySearch
 
     search = TavilySearch()
     results = search.search("python web scraping", max_results=5)
@@ -27,12 +27,12 @@ API Documentation: https://docs.tavily.com/documentation/api-reference/endpoint/
 
 from typing import cast
 
-from ._api_key_parser import APIKeyParser
-from ._requirements import requires_env
-from ._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
-from ._vendor.structlog import get_logger
-from .base import TIMEOUT_DEFAULT, BaseSearch, SearchBackendError
-from .search_result import SearchResult
+from .._api_key_parser import APIKeyParser
+from .._requirements import requires_env
+from .._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
+from .._vendor.structlog import get_logger
+from ..base import TIMEOUT_DEFAULT, BaseSearch, SearchBackendError
+from ..search_result import SearchResult
 
 logger = get_logger()
 

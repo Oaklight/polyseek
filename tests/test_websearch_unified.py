@@ -12,8 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from websearch.search_result import SearchResult
-from websearch.websearch_unified import (
+from polyseek.search_result import SearchResult
+from polyseek.unified import (
     _DEFAULT_PRIORITY,
     _ENGINE_REGISTRY,
     EngineName,
@@ -112,7 +112,7 @@ class TestSearchAuto:
 
     def test_no_engines_raises(self, mock_engines):
         ws = WebSearch()
-        with pytest.raises(RuntimeError, match="No websearch engines"):
+        with pytest.raises(RuntimeError, match="No polyseek engines"):
             ws.search("python")
 
     def test_auto_uses_first_configured_in_priority(self, mock_engines):
@@ -196,7 +196,7 @@ class TestSearchAuto:
 class TestSearchSpecificEngine:
     def test_unknown_engine_raises(self, mock_engines):
         ws = WebSearch()
-        with pytest.raises(ValueError, match="Unknown websearch engine"):
+        with pytest.raises(ValueError, match="Unknown polyseek engine"):
             ws.search("python", engine="bing")
 
     def test_specific_engine_runs_only_that_engine(self, mock_engines):
@@ -300,7 +300,7 @@ class TestEngineLoading:
         fake_cls = MagicMock(return_value=instance)
 
         with patch(
-            "websearch.websearch_unified._load_engine_class",
+            "polyseek.unified._load_engine_class",
             return_value=fake_cls,
         ):
             ws = WebSearch()
@@ -311,7 +311,7 @@ class TestEngineLoading:
         # __init__ warms the cache for every engine in the registry (one
         # construction call per entry); after that, repeat lookups
         # for "brave" must hit the cache rather than re-instantiate.
-        from websearch.websearch_unified import _ENGINE_REGISTRY
+        from polyseek.unified import _ENGINE_REGISTRY
 
         assert fake_cls.call_count == len(_ENGINE_REGISTRY)
 
@@ -321,7 +321,7 @@ class TestEngineLoading:
         fake_cls = MagicMock(return_value=instance)
 
         with patch(
-            "websearch.websearch_unified._load_engine_class",
+            "polyseek.unified._load_engine_class",
             return_value=fake_cls,
         ):
             ws = WebSearch()
@@ -331,7 +331,7 @@ class TestEngineLoading:
         fake_cls = MagicMock(side_effect=ValueError("missing keys"))
 
         with patch(
-            "websearch.websearch_unified._load_engine_class",
+            "polyseek.unified._load_engine_class",
             return_value=fake_cls,
         ):
             ws = WebSearch()

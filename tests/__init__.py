@@ -1,1 +1,1 @@
-"""Test package for websearch module."""
+"""Test package for polyseek module."""

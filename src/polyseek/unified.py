@@ -19,9 +19,6 @@ import types
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Literal, cast
 
-from toolregistry import ToolTag, tool_metadata
-from toolregistry import copy_tool_metadata as copy_declaration
-
 from ._vendor.structlog import get_logger
 from .base import TIMEOUT_DEFAULT, BaseSearch
 from .dedup import deduplicate_results
@@ -72,23 +69,23 @@ _DEFAULT_PARALLEL_ENGINES: tuple[str, ...] = ("brightdata", "brave")
 # Maps engine name -> (module path, class name). Lazily imported so unused
 # providers don't pay the import cost.
 _ENGINE_REGISTRY: dict[str, tuple[str, str]] = {
-    "brave": ("toolregistry_hub.websearch.websearch_brave", "BraveSearch"),
-    "tavily": ("toolregistry_hub.websearch.websearch_tavily", "TavilySearch"),
-    "searxng": ("toolregistry_hub.websearch.websearch_searxng", "SearXNGSearch"),
+    "brave": (".engines.brave", "BraveSearch"),
+    "tavily": (".engines.tavily", "TavilySearch"),
+    "searxng": (".engines.searxng", "SearXNGSearch"),
     "brightdata": (
-        "toolregistry_hub.websearch.websearch_brightdata",
+        ".engines.brightdata",
         "BrightDataSearch",
     ),
     "scrapeless": (
-        "toolregistry_hub.websearch.websearch_scrapeless",
+        ".engines.scrapeless",
         "ScrapelessSearch",
     ),
-    "serper": ("toolregistry_hub.websearch.websearch_serper", "SerperSearch"),
-    "reddit": ("toolregistry_hub.websearch.websearch_reddit", "RedditSearch"),
-    "github": ("toolregistry_hub.websearch.websearch_github", "GitHubSearch"),
-    "mwmbl": ("toolregistry_hub.websearch.websearch_mwmbl", "MwmblSearch"),
+    "serper": (".engines.serper", "SerperSearch"),
+    "reddit": (".engines.reddit", "RedditSearch"),
+    "github": (".engines.github", "GitHubSearch"),
+    "mwmbl": (".engines.mwmbl", "MwmblSearch"),
     "marginalia": (
-        "toolregistry_hub.websearch.websearch_marginalia",
+        ".engines.marginalia",
         "MarginaliaSearch",
     ),
 }
@@ -109,12 +106,12 @@ def _load_engine_class(name: str) -> type[BaseSearch]:
     """
     if name not in _ENGINE_REGISTRY:
         raise ValueError(
-            f"Unknown websearch engine: {name!r}. Available: {sorted(_ENGINE_REGISTRY)}"
+            f"Unknown polyseek engine: {name!r}. Available: {sorted(_ENGINE_REGISTRY)}"
         )
     module_path, class_name = _ENGINE_REGISTRY[name]
     import importlib
 
-    module = importlib.import_module(module_path)
+    module = importlib.import_module(module_path, package=__package__)
     return getattr(module, class_name)
 
 
@@ -221,7 +218,9 @@ class WebSearch:
         new_func.__annotations__ = dict(original.__annotations__)
         narrowed_literal = Literal.__getitem__(("auto", "parallel", *configured))  # type: ignore[arg-type]
         new_func.__annotations__["engine"] = narrowed_literal
-        copy_declaration(original, new_func)
+        meta = getattr(original, "__tool_metadata__", None)
+        if meta is not None:
+            new_func.__tool_metadata__ = dict(meta)
         self.search = types.MethodType(new_func, self)  # type: ignore[method-assign]
 
     def _configured_engine_names(self) -> list[str]:
@@ -275,13 +274,6 @@ class WebSearch:
         self._engine_cache[name] = instance
         return instance
 
-    @tool_metadata(
-        defer=True,
-        tags={ToolTag.NETWORK, ToolTag.READ_ONLY},
-        read_only_hint=True,
-        idempotent_hint=True,
-        open_world_hint=False,
-    )
     def list_engines(self) -> dict[str, bool]:
         """List all known search engines and whether each is currently configured.
 
@@ -294,13 +286,6 @@ class WebSearch:
             result[name] = self._get_engine(name) is not None
         return result
 
-    @tool_metadata(
-        tags={ToolTag.NETWORK, ToolTag.READ_ONLY},
-        read_only_hint=True,
-        idempotent_hint=False,
-        open_world_hint=True,
-        title="Web Search",
-    )
     def search(
         self,
         query: str,
@@ -362,7 +347,7 @@ class WebSearch:
 
         if engine not in _ENGINE_REGISTRY:
             raise ValueError(
-                f"Unknown websearch engine: {engine!r}. "
+                f"Unknown polyseek engine: {engine!r}. "
                 f"Available: {sorted(_ENGINE_REGISTRY)} or 'auto' or 'parallel'"
             )
 
@@ -450,7 +435,7 @@ class WebSearch:
 
         if not attempted:
             raise RuntimeError(
-                "No websearch engines are configured. Set at least one of: "
+                "No polyseek engines are configured. Set at least one of: "
                 f"{sorted(f'{n.upper()}_API_KEY' for n in _ENGINE_REGISTRY)}"
             )
 

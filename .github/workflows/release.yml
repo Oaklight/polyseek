@@ -26,7 +26,7 @@ jobs:
           VERSION="${{ inputs.version }}"
           TAG="v${VERSION}"
           ver_of() { sed -n 's/^__version__ = "\(.*\)"/\1/p'; }
-          CUR=$(ver_of < src/websearch/__version__.py)
+          CUR=$(ver_of < src/polyseek/__init__.py)
           [ "$CUR" = "$VERSION" ] || { echo "::error::version mismatch: $CUR != $VERSION"; exit 1; }
           if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
             echo "tag exists, back-release mode"
@@ -79,6 +79,6 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/oaklight/websearch:${{ inputs.version }}
-            ghcr.io/oaklight/websearch:latest
+            ghcr.io/oaklight/polyseek:${{ inputs.version }}
+            ghcr.io/oaklight/polyseek:latest
           platforms: linux/amd64,linux/arm64

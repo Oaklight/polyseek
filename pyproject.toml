@@ -3,34 +3,57 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "websearch"
-description = "Standalone websearch providers (mwmbl, marginalia, brave, tavily, searxng, etc.)"
+name = "polyseek"
+description = "Standalone web search providers (mwmbl, marginalia, brave, tavily, searxng, etc.)"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Oaklight", email = "oaklight@gmx.com" }]
 requires-python = ">=3.10"
 dynamic = ["version"]
-dependencies = [
-    "toolregistry>=0.21.0",
+keywords = [
+    "search",
+    "web-search",
+    "search-engine",
+    "metasearch",
+    "mwmbl",
+    "marginalia",
+    "searxng",
+    "brave-search",
+    "llm",
+    "agent",
+    "tool-use",
 ]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Oaklight/polyseek"
+Issues = "https://github.com/Oaklight/polyseek/issues"
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-asyncio",
     "python-dotenv>=1.0.0", "ruff", "ty", "pre-commit"]
 
-[tool.setuptools]
-package-dir = {"" = "src"}
-
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.dynamic]
-version = { attr = "websearch.__version__.__version__" }
+version = { attr = "polyseek.__version__" }
 
 [tool.ruff]
 line-length = 88
 target-version = "py310"
-exclude = ["src/websearch/_vendor"]
+exclude = ["src/polyseek/_vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
@@ -41,7 +64,7 @@ python-version = "3.10"
 
 [tool.ty.src]
 include = ["src", "tests"]
-exclude = ["src/websearch/_vendor"]
+exclude = ["src/polyseek/_vendor"]
 
 [tool.pytest.ini_options]
 addopts = "-m 'not integration'"

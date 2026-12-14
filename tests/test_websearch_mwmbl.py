@@ -4,10 +4,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from websearch._vendor.httpclient import HTTPError, HttpTimeoutError
-from websearch.base import SearchBackendError
-from websearch.search_result import SearchResult
-from websearch.websearch_mwmbl import MwmblSearch
+from polyseek._vendor.httpclient import HTTPError, HttpTimeoutError
+from polyseek.base import SearchBackendError
+from polyseek.engines.mwmbl import MwmblSearch
+from polyseek.search_result import SearchResult
 
 
 def _mwmbl_item(url="https://example.com", title_vals=None, extract_vals=None):
@@ -58,7 +58,7 @@ class TestMwmblParseResults:
 
 
 class TestMwmblSearch:
-    @patch("websearch.websearch_mwmbl.Client")
+    @patch("polyseek.engines.mwmbl.Client")
     def test_success(self, mock_client):
         mock_resp = MagicMock()
         mock_resp.json.return_value = [_mwmbl_item()]
@@ -76,12 +76,12 @@ class TestMwmblSearch:
         # check param s=query
         assert inst.get.call_args[1]["params"] == {"s": "hello"}
 
-    @patch("websearch.websearch_mwmbl.Client")
+    @patch("polyseek.engines.mwmbl.Client")
     def test_empty_query(self, mock_client):
         assert MwmblSearch().search("") == []
         assert MwmblSearch().search("   ") == []
 
-    @patch("websearch.websearch_mwmbl.Client")
+    @patch("polyseek.engines.mwmbl.Client")
     def test_empty_response(self, mock_client):
         mock_resp = MagicMock()
         mock_resp.json.return_value = []
@@ -93,7 +93,7 @@ class TestMwmblSearch:
         mock_client.return_value = inst
         assert MwmblSearch().search("hello") == []
 
-    @patch("websearch.websearch_mwmbl.Client")
+    @patch("polyseek.engines.mwmbl.Client")
     def test_503_error(self, mock_client):
         inst = MagicMock()
         inst.__enter__.return_value = inst
@@ -105,7 +105,7 @@ class TestMwmblSearch:
         with pytest.raises(SearchBackendError, match="503"):
             MwmblSearch().search("hello")
 
-    @patch("websearch.websearch_mwmbl.Client")
+    @patch("polyseek.engines.mwmbl.Client")
     def test_timeout(self, mock_client):
         inst = MagicMock()
         inst.__enter__.return_value = inst
@@ -115,7 +115,7 @@ class TestMwmblSearch:
         with pytest.raises(SearchBackendError, match="timed out"):
             MwmblSearch().search("hello")
 
-    @patch("websearch.websearch_mwmbl.Client")
+    @patch("polyseek.engines.mwmbl.Client")
     def test_http_error_generic(self, mock_client):
         inst = MagicMock()
         inst.__enter__.return_value = inst

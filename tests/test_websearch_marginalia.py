@@ -4,10 +4,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from websearch._vendor.httpclient import HTTPError, HttpTimeoutError
-from websearch.base import SearchBackendError
-from websearch.search_result import SearchResult
-from websearch.websearch_marginalia import MarginaliaSearch
+from polyseek._vendor.httpclient import HTTPError, HttpTimeoutError
+from polyseek.base import SearchBackendError
+from polyseek.engines.marginalia import MarginaliaSearch
+from polyseek.search_result import SearchResult
 
 
 def _marginalia_response(results=None):
@@ -68,7 +68,7 @@ class TestMarginaliaParseResults:
 
 
 class TestMarginaliaSearch:
-    @patch("websearch.websearch_marginalia.Client")
+    @patch("polyseek.engines.marginalia.Client")
     def test_success(self, mock_client):
         mock_resp = MagicMock()
         mock_resp.json.return_value = _marginalia_response()
@@ -85,7 +85,7 @@ class TestMarginaliaSearch:
         assert "hello" in called_url
         assert "count=5" in called_url
 
-    @patch("websearch.websearch_marginalia.Client")
+    @patch("polyseek.engines.marginalia.Client")
     def test_url_encoding(self, mock_client):
         mock_resp = MagicMock()
         mock_resp.json.return_value = _marginalia_response()
@@ -99,12 +99,12 @@ class TestMarginaliaSearch:
         called_url = inst.get.call_args[0][0]
         assert "json%20api" in called_url
 
-    @patch("websearch.websearch_marginalia.Client")
+    @patch("polyseek.engines.marginalia.Client")
     def test_empty_query(self, mock_client):
         assert MarginaliaSearch().search("") == []
         assert MarginaliaSearch().search("   ") == []
 
-    @patch("websearch.websearch_marginalia.Client")
+    @patch("polyseek.engines.marginalia.Client")
     def test_503_error(self, mock_client):
         inst = MagicMock()
         inst.__enter__.return_value = inst
@@ -118,7 +118,7 @@ class TestMarginaliaSearch:
         with pytest.raises(SearchBackendError, match="503"):
             MarginaliaSearch().search("hello")
 
-    @patch("websearch.websearch_marginalia.Client")
+    @patch("polyseek.engines.marginalia.Client")
     def test_timeout(self, mock_client):
         inst = MagicMock()
         inst.__enter__.return_value = inst
@@ -128,7 +128,7 @@ class TestMarginaliaSearch:
         with pytest.raises(SearchBackendError, match="timed out"):
             MarginaliaSearch().search("hello")
 
-    @patch("websearch.websearch_marginalia.Client")
+    @patch("polyseek.engines.marginalia.Client")
     def test_http_error_generic(self, mock_client):
         inst = MagicMock()
         inst.__enter__.return_value = inst

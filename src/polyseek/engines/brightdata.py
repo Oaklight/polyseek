@@ -12,7 +12,7 @@ Setup:
    export BRIGHTDATA_ZONE="your-zone-name"
 
 Usage:
-    from websearch_brightdata import BrightDataSearch
+    from polyseek.engines.brightdata import BrightDataSearch
 
     search = BrightDataSearch()
     results = search.search("python web scraping", max_results=10)
@@ -31,13 +31,13 @@ import os
 from typing import Any, cast
 from urllib.parse import urlencode
 
-from ._api_key_parser import APIKeyParser
-from ._requirements import requires_env
-from ._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
-from ._vendor.structlog import get_logger
-from .base import BaseSearch, SearchBackendError
-from .google_parser import BRIGHTDATA_CONFIG, GoogleResultParser
-from .search_result import SearchResult
+from .._api_key_parser import APIKeyParser
+from .._requirements import requires_env
+from .._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
+from .._vendor.structlog import get_logger
+from ..base import BaseSearch, SearchBackendError
+from ..google_parser import BRIGHTDATA_CONFIG, GoogleResultParser
+from ..search_result import SearchResult
 
 logger = get_logger()
 

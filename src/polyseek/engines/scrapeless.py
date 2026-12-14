@@ -14,7 +14,7 @@ Setup:
    export SCRAPELESS_API_KEY="your-scrapeless-api-key-here"
 
 Usage:
-    from websearch_scrapeless import ScrapelessSearch
+    from polyseek.engines.scrapeless import ScrapelessSearch
 
     search = ScrapelessSearch()
     results = search.search("python web scraping", max_results=5)
@@ -32,13 +32,13 @@ API Documentation: https://docs.scrapeless.com/
 import json
 from typing import Any, cast
 
-from ._api_key_parser import APIKeyParser
-from ._requirements import requires_env
-from ._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
-from ._vendor.structlog import get_logger
-from .base import BaseSearch, SearchBackendError
-from .google_parser import SCRAPELESS_CONFIG, GoogleResultParser
-from .search_result import SearchResult
+from .._api_key_parser import APIKeyParser
+from .._requirements import requires_env
+from .._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
+from .._vendor.structlog import get_logger
+from ..base import BaseSearch, SearchBackendError
+from ..google_parser import SCRAPELESS_CONFIG, GoogleResultParser
+from ..search_result import SearchResult
 
 logger = get_logger()
 

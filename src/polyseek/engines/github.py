@@ -9,7 +9,7 @@ Setup (optional — works without tokens at reduced rate limits):
     export GITHUB_TOKENS="ghp_token1,ghp_token2"
 
 Usage:
-    from toolregistry_hub.websearch import GitHubSearch
+    from toolregistry_hub.polyseek import GitHubSearch
 
     search = GitHubSearch()
     results = search.search("machine learning language:python stars:>1000")
@@ -25,11 +25,11 @@ Rate limits: https://docs.github.com/en/rest/search/search#rate-limit
 
 from typing import cast
 
-from ._api_key_parser import APIKeyParser
-from ._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
-from ._vendor.structlog import get_logger
-from .base import TIMEOUT_DEFAULT, BaseSearch, SearchBackendError
-from .search_result import SearchResult
+from .._api_key_parser import APIKeyParser
+from .._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
+from .._vendor.structlog import get_logger
+from ..base import TIMEOUT_DEFAULT, BaseSearch, SearchBackendError
+from ..search_result import SearchResult
 
 logger = get_logger()
 

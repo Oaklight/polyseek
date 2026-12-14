@@ -18,6 +18,14 @@
       "upstream_hash": "231b1b9358007334445dd043d85e31a280a32e8b27bc671e4aaf9c39a9ecc372",
       "version": "0.9.1"
     },
+    "sparse_search": {
+      "files": {
+        "sparse_search.py": "a26950b26e14e50574bb6288b84586f01a22acb7c96dcc0c3cdc24f18038c68c"
+      },
+      "requested": true,
+      "upstream_hash": "9da4fd5f87bd0f9c7d21c4af5ff0c52353a08ae222f39c7c7a14f316a96a6e31",
+      "version": "0.4.0"
+    },
     "structlog": {
       "files": {
         "structlog.py": "6340d09bd07480fc691a61a64b323ba8d736c2c8fa5596ae3b455ac3fffc9d93"

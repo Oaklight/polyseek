@@ -10,10 +10,10 @@ import os
 import urllib.parse
 from typing import cast
 
-from ._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
-from ._vendor.structlog import get_logger
-from .base import TIMEOUT_DEFAULT, BaseSearch, SearchBackendError
-from .search_result import SearchResult
+from .._vendor.httpclient import Client, HTTPError, HttpTimeoutError, Response
+from .._vendor.structlog import get_logger
+from ..base import TIMEOUT_DEFAULT, BaseSearch, SearchBackendError
+from ..search_result import SearchResult
 
 logger = get_logger()
 

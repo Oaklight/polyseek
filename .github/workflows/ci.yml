@@ -68,4 +68,4 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: docker/build-push-action@v6
-        with: { context: ., push: false, tags: websearch:ci }
+        with: { context: ., push: false, tags: polyseek:ci }
