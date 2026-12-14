@@ -61,6 +61,37 @@ backend is tedious and rots quickly.
 | Reddit | `reddit` | — | Reddit JSON API |
 | GitHub | `github` | `GITHUB_TOKEN` (optional) | |
 
+## Result deduplication and re-ranking
+
+When multiple engines return overlapping results (or `engine="parallel"`
+merges several engines), results are deduplicated and re-ranked before being
+returned (`polyseek.rerank`):
+
+1. **URL normalization + dedup** — tracking parameters (`utm_*`, `fbclid`,
+   …), `www.` prefixes and trailing slashes are stripped for comparison.
+   Duplicates collapse into the copy with the longest snippet; the surviving
+   result keeps the best (lowest) engine rank among the duplicates.
+2. **BM25F scoring** — the query is scored against each surviving result
+   with field-weighted BM25: title × 2.0, content × 1.0, URL × 0.5.
+   Tokenization is CJK-aware (CJK unigram + bigram; word tokens for Latin
+   text). HTML tags/entities are stripped before scoring.
+3. **Rank fusion** — BM25 scores are max-normalized to [0, 1] and fused with
+   the rank the engine returned the result at:
+
+   `fused = ENGINE_WEIGHT / (RRF_K + engine_rank) + BM25_WEIGHT * bm25_norm`
+
+   Defaults: `RRF_K = 60`, `ENGINE_WEIGHT = 1.0`, `BM25_WEIGHT = 1.0`.
+   With `BM25_WEIGHT = 0` the order equals pure engine order. Ties break by
+   engine rank, then input order, so output is fully deterministic.
+
+All knobs are module-level constants in `polyseek/rerank.py`
+(`RRF_K`, `ENGINE_WEIGHT`, `BM25_WEIGHT`, `TITLE_WEIGHT`, `CONTENT_WEIGHT`,
+`URL_WEIGHT`, `BM25_K1`, `BM25_B`); there are no environment variables.
+Scoring is fully offline with no external services. The BM25F index is the
+MIT-licensed `sparse_search` module from zerodep (vendored under
+`polyseek/_vendor/`); the tokenizer and fusion logic are native code —
+the algorithms are standard IR techniques (Okapi BM25; Cormack et al. RRF).
+
 ## Install
 
 ```sh
