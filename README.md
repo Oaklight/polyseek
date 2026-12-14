@@ -106,6 +106,10 @@ pytest
 Release is by tag (`v*`) through the `release.yml` workflow: verify version,
 tag, build, publish to PyPI, create a GitHub release and a GHCR image.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) / [CHANGELOG_zh.md](CHANGELOG_zh.md) — history carried over from toolregistry-hub (v0.4.14–0.13.0) plus this package's own releases.
+
 ## License
 
 MIT. Vendored modules under `src/polyseek/_vendor/` remain under their own

@@ -1,0 +1,145 @@
+# Changelog
+
+All notable changes to **polyseek** are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+Polyseek was extracted from [toolregistry-hub](https://github.com/Oaklight/toolregistry-hub)
+at hub **v0.13.0** (2026-11-10). The entries below for versions `<= 0.13.0` are
+carried forward from the hub changelog (with search-related items only), so the
+version lineage remains continuous: this package is the same code, now released
+on its own. Tags `v0.1.0`–`v0.4.0` on this repository were pre-release tags made
+under its earlier names (`websearch` → `searchweb` → `polyseek`); the first
+published release of the standalone package is **0.14.0**.
+
+## [0.14.0] - 2026-12-14
+
+### Added
+
+- Extracted the web search subsystem from toolregistry-hub into a standalone,
+  zero-runtime-dependency package. Hub now mounts this repository as a git
+  submodule (`src/toolregistry_hub/polyseek`) and attaches tool metadata at its
+  boundary; the package itself has no `toolregistry` dependency.
+- `polyseek.engines` subpackage: providers grouped as
+  `engines.{brave, brightdata, github, marginalia, mwmbl, reddit, scrapeless, searxng, serper, tavily}`.
+- `websearch_unified` module folded into `polyseek.unified` (lazy engine loading via
+  package-relative imports).
+- URL-normalising, BM25-fused deduplication (`dedup.deduplicate_results`):
+  normalization (www-strip, trailing-slash strip, tracking-parameter removal),
+  per-URL longest-content retention, and BM25 re-ranking.
+- `py.typed` marker; full type coverage for the public API.
+
+### Changed
+
+- Package renamed `websearch` → `polyseek`; distribution renamed `searchweb` → `polyseek`;
+  import package is `polyseek`.
+- Providers export in connection-priority order (mwmbl, marginalia, searxng, brave,
+  tavily, serper, brightdata, scrapeless, reddit, github).
+- YaCy provider removed: no reliable public HTTP instance for programmatic use.
+- Tool engine registry moved to lazy, package-relative imports; works both as a
+  top-level install and mounted inside hub.
+
+### Removed
+
+- `registry` paths referencing `toolregistry_hub.websearch.*` (hub-side wiring replaced
+  by the submodule mount and `toolregistry_hub.polyseek_tool` wrapper).
+
+## Carried over from toolregistry-hub
+
+### [0.12.0] — 2026-11-08
+
+- **Tool names are client-safe and consistent** (#186, **breaking**): namespaces no longer
+  contain `/` and redundant prefixes are gone. `web/websearch-search` → `web-search`,
+  `web/websearch-list_engines` → `web-list_engines`, `web/fetch-fetch_content` →
+  `web-fetch_content`; the individual providers register as `brave-search`,
+  `tavily-search`, `searxng-search`, `brightdata-search`, `scrapeless-search` and
+  `serper-search`. Every name now matches `[A-Za-z0-9_.-]{1,64}`.
+- Config hot-reload, `--backend` flag pass-through (server-side items; listed for
+  completeness of the era).
+
+### [0.11.0] — 2026-10-23
+
+- **Declared result schemas for structured tools** (#189): tools now publish an MCP
+  `outputSchema` and return `structuredContent` alongside the text block.
+- **MCP execution hints for the built-in tool set** (#280): `readOnlyHint`,
+  `destructiveHint`, `idempotentHint`, `openWorldHint` and titles are declared, so
+  MCP hosts can auto-approve read-only calls such as `websearch-search`.
+- **SearXNG and Bright Data timeouts are errors, not empty results** (#211): a timeout
+  now raises `SearchBackendError` ("timed out after Ns") instead of `[]`, matching the
+  other engines; a genuinely empty result still returns `[]`.
+- **Server floor is `toolregistry-server>=0.7.0`** (#187): typed tool results — web search
+  returns real JSON objects.
+- **A failing search engine is now an error, not an empty list** (#193): brave, tavily,
+  serper, github and scrapeless raise `SearchBackendError` on HTTP errors, timeouts and
+  exhausted keys; `auto`/`parallel` still fall back to other engines.
+
+### [0.10.0] — 2026-09-16
+
+- **GitHub search engine**: repository search via the REST API; unauthenticated for
+  public repos, optional `GITHUB_TOKEN` for higher rate limits with multi-key rotation.
+- **Reddit search engine**: Arctic Shift API (free, no auth); `r/<sub>` scoping in the query.
+
+### [0.9.0] — 2026-06-21
+
+- **Parallel multi-engine search with BM25 dedup** (#142): `engine="parallel"` fans out
+  concurrently, dedupes by URL, re-ranks with BM25; engines configurable via
+  `WEBSEARCH_PARALLEL_ENGINES`; unconfigured/failing engines auto-skipped with fallback
+  to `auto`. `search()` signature: `max_results` renamed to `count`; `**kwargs` removed.
+- **URL normalization for deduplication** (#143): strips `www.`, trailing slashes, and
+  tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_*`).
+- New `dedup.py` module with `_normalize_url()`, `_tokenize()`, `_bm25_score()` and
+  `deduplicate_results()`.
+
+### [0.8.3] — 2026-06-03
+
+- **SearXNG: JSON API requests now POST** (#115): SearXNG instances with `limiter: true`
+  block GET for `format=json`; POST matches upstream docs. Silent `return []` on HTTP
+  errors replaced with typed `SearchBackendError`.
+- **Bright Data** aligned with the official MCP package interface; timeout increased.
+- **Scrapeless**: timeout increased; `cast()` for type checker compatibility.
+
+### [0.8.0] — 2026-04-06
+
+- **Unified entry point**: `WebSearch` class with `engine=` selector registered as the
+  single `web` tool; the individual provider tools deferred behind `discover_tools`.
+- **Priority via `WEBSEARCH_PRIORITY`** (comma-separated; default paid-providers-first).
+- **`websearch_legacy` removed**: Bing/Google HTML-scraping providers archived; all
+  search now served by API-based providers.
+- **SearXNG**: optional `api_key` parameter and `SEARXNG_API_KEY` env var for protected
+  instances.
+- API-key failover: automatic retry on 401/403/429 across all key-based engines.
+- `_vendor` introduced: `httpclient` and `soup` replace httpx/bs4/beautifulsoup4.
+
+### [0.7.0] — 2026-03-18
+
+- **Serper provider** (`serper.dev`): Google SERP results, 2,500 free queries/month;
+  country/language/location targeting.
+- **Brave pricing note**: free plan removed (Feb 2026).
+
+### [0.6.0] — 2026-03-10
+
+- `@requires_env` decorator and `Configurable` protocol for deferred validation
+  (`is_configured`), so engines initialise without keys and fail cleanly at call time.
+- API-key management unified into `APIKeyParser` with round-robin rotation and cooldown.
+- Nested namespaces for search tools (`web/brave_search`, …) ahead of the client-safe
+  rename in 0.12.0.
+
+### [0.5.4] — 2026-01-13
+
+- Time-sensitive query guidance in tool docstrings (agents told to check the clock first).
+
+### [0.5.2] — 2025-12-12
+
+- **Scrapeless DeepSERP** (Google SERP) and **Bright Data search** (Google SERP) added.
+- Universal Google results parser (`google_parser`), handling multiple SERP layouts.
+- Bing search deprecated (bot-detection issues).
+
+### [0.5.0] — 2025-11-11
+
+- Initial release of the web search subsystem: Brave, Tavily, SearXNG providers;
+  `/websearch` endpoint; moved into `websearch/` (legacy Bing/Google scrapers moved to
+  `websearch_legacy/`, later removed).
+
+## [0.5.3] — 2025-12-13 (not search-specific)
+
+- Centralized API-key handling across engines via `APIKeyParser` (rotation, cooldown);
+  see hub changelog for details.
