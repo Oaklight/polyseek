@@ -1,0 +1,112 @@
+<p align="center">
+  <h1 align="center">polyseek</h1>
+</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/polyseek/"><img src="https://img.shields.io/pypi/v/polyseek?color=green" alt="PyPI"></a>
+  <a href="https://test.pypi.org/project/polyseek/"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftest.pypi.org%2Fpypi%2Fpolyseek%2Fjson&query=%24.info.version&label=TestPyPI&color=blue" alt="TestPyPI"></a>
+  <a href="https://github.com/Oaklight/polyseek/releases/latest"><img src="https://img.shields.io/github/v/release/Oaklight/polyseek?color=green" alt="Release"></a>
+  <a href="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml"><img src="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/runtime%20deps-zero-brightgreen.svg" alt="zero runtime dependencies">
+</p>
+
+<p align="center">
+  English | <a href="README_zh.md">中文</a>
+</p>
+
+**One `search()` call, many engines — grounded web results for LLM agents.**
+
+Polyseek is a standalone library that gives LLM agents a single, uniform
+interface to ten web-search backends: mwmbl, Marginalia, SearXNG, Brave,
+Tavily, Serper, Bright Data, Scrapeless, Reddit and GitHub. It has **zero
+runtime dependencies** (pure standard library + vendored MIT-licensed
+helpers), so it installs anywhere and never forces a dependency upgrade on
+your project.
+
+Every call returns structured results (title, URL, content, score). Engine
+selection happens per call: pin one engine, ask for `auto` (first configured
+engine wins, in priority order), or `parallel` (fan out, dedupe URL, re-rank
+with BM25). `auto` and `parallel` need no keys when you pick a free-tier
+engine. For tool registries and agent frameworks, export the tool with its
+schema and let the model call it.
+
+## Why
+
+LLM agents search the web through many different products, each with its own
+auth, rate limits and response shape. Writing a separate integration per
+backend is tedious and rots quickly.
+
+- **One interface, ten backends.** Swap engines with one argument; nothing else in your code changes.
+- **Zero runtime deps.** Standard library only — no HTTP client wars, no lockfile conflicts.
+- **Free-first.** mwmbl, Marginalia and SearXNG need no API key; paid engines kick in only when configured.
+- **Ranking built in.** `parallel` mode deduplicates by URL and re-ranks with a BM25 + engine-rank fusion, so the agent sees the best snippet first.
+
+## Providers
+
+| Provider | Engine name | Key | Notes |
+|---|---|---|---|
+| mwmbl | `mwmbl` | — | Community open index |
+| marginalia | `marginalia` | — | Deprecated public API; 503 = rate limit |
+| SearXNG | `searxng` | `SEARXNG_URL` | Any SearXNG instance |
+| Brave | `brave` | `BRAVE_API_KEY` | |
+| Tavily | `tavily` | `TAVILY_API_KEY` | |
+| Serper | `serper` | `SERPER_API_KEY` | Google SERP results |
+| Bright Data | `brightdata` | `BRIGHTDATA_API_KEY` | SERP API |
+| Scrapeless | `scrapeless` | `SCRAPELESS_API_KEY` | |
+| Reddit | `reddit` | — | Reddit JSON API |
+| GitHub | `github` | `GITHUB_TOKEN` (optional) | |
+
+## Install
+
+```sh
+pip install polyseek
+```
+
+Or vendored as a git submodule of
+[toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) at
+`src/toolregistry_hub/polyseek` (the Hub attaches tool metadata itself; the
+package stays dependency-free).
+
+## Quick start
+
+```python
+from polyseek import WebSearch
+
+ws = WebSearch()                     # engines auto-detected from env keys
+results = ws.search("rust async runtime", count=5)
+for r in results:
+    print(r.title, r.url)
+```
+
+Pick an engine explicitly, or fan out several:
+
+```python
+ws.search("query", engine="brave")   # single engine
+ws.search("query", engine="parallel")  # merged + deduplicated + re-ranked
+```
+
+Set a default engine order:
+
+```sh
+export WEBSEARCH_PRIORITY="brave,tavily,searxng"
+```
+
+## Development
+
+```sh
+pip install -e ".[dev]"
+pytest
+```
+
+Release is by tag (`v*`) through the `release.yml` workflow: verify version,
+tag, build, publish to PyPI, create a GitHub release and a GHCR image.
+
+## License
+
+MIT. Vendored modules under `src/polyseek/_vendor/` remain under their own
+licenses (MIT). Polyseek does not collect telemetry.

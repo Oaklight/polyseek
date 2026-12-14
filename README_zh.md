@@ -1,0 +1,107 @@
+<p align="center">
+  <h1 align="center">polyseek</h1>
+</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/polyseek/"><img src="https://img.shields.io/pypi/v/polyseek?color=green" alt="PyPI"></a>
+  <a href="https://test.pypi.org/project/polyseek/"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftest.pypi.org%2Fpypi%2Fpolyseek%2Fjson&query=%24.info.version&label=TestPyPI&color=blue" alt="TestPyPI"></a>
+  <a href="https://github.com/Oaklight/polyseek/releases/latest"><img src="https://img.shields.io/github/v/release/Oaklight/polyseek?color=green" alt="Release"></a>
+  <a href="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml"><img src="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/runtime%20deps-zero-brightgreen.svg" alt="零运行时依赖">
+</p>
+
+<p align="center">
+  <a href="README_en.md">English</a> | 中文
+</p>
+
+**一次 `search()` 调用，多个引擎——为 LLM Agent 提供落地的网络搜索结果。**
+
+polyseek 是一个独立库，为 LLM Agent 提供统一的接口访问十种网络搜索后端：
+mwmbl、Marginalia、SearXNG、Brave、Tavily、Serper、Bright Data、Scrapeless、
+Reddit 和 GitHub。**零运行时依赖**（纯标准库 + vendored 的 MIT 许可模块），
+装到哪里都能用，不会迫使你的项目升级任何依赖。
+
+每次调用返回结构化结果（标题、URL、正文、分数）。引擎选择按调用指定：固定
+某个引擎、用 `auto`（按优先级顺序尝试已配置的引擎），或者 `parallel`（并发查询、
+URL 去重、BM25 融合重排）。选免费引擎时 `auto`/`parallel` 不需要任何 key。
+对接到工具注册表或 Agent 框架时，把它连同 schema 一起导出，让模型直接调用即可。
+
+## 为什么
+
+LLM Agent 的联网搜索要经过各种各样的产品，各自有自己的鉴权、限流和返回结构。
+为每个后端各写一套集成，既繁琐又容易腐化。
+
+- **一个接口，十个后端。** 换引擎只需改一个参数，其余代码不动。
+- **零运行时依赖。** 只用标准库——没有 HTTP 客户端之争，没有 lockfile 冲突。
+- **免费优先。** mwmbl、Marginalia、SearXNG 不需要 key；付费引擎配了 key 才会启用。
+- **内置排序。** `parallel` 模式按 URL 去重，并用 BM25 + 引擎排名融合重排，
+  让 Agent 先看到最相关的片段。
+
+## 提供商
+
+| 提供商 | 引擎名 | Key | 说明 |
+|---|---|---|---|
+| mwmbl | `mwmbl` | — | 社区开放索引 |
+| marginalia | `marginalia` | — | 已弃用的公开 API；503 = 触发限流 |
+| SearXNG | `searxng` | `SEARXNG_URL` | 任意 SearXNG 实例 |
+| Brave | `brave` | `BRAVE_API_KEY` | |
+| Tavily | `tavily` | `TAVILY_API_KEY` | |
+| Serper | `serper` | `SERPER_API_KEY` | Google SERP 结果 |
+| Bright Data | `brightdata` | `BRIGHTDATA_API_KEY` | SERP API |
+| Scrapeless | `scrapeless` | `SCRAPELESS_API_KEY` | |
+| Reddit | `reddit` | — | Reddit JSON API |
+| GitHub | `github` | `GITHUB_TOKEN`（可选） | |
+
+## 安装
+
+```sh
+pip install polyseek
+```
+
+也可以作为 [toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) 的
+git submodule 使用，挂载在 `src/toolregistry_hub/polyseek`（Hub 负责附加 tool
+metadata，包本身保持无依赖）。
+
+## 快速上手
+
+```python
+from polyseek import WebSearch
+
+ws = WebSearch()                     # 从环境变量自动识别可用引擎
+results = ws.search("rust async runtime", count=5)
+for r in results:
+    print(r.title, r.url)
+```
+
+指定引擎，或者并发多个引擎：
+
+```python
+ws.search("query", engine="brave")     # 单引擎
+ws.search("query", engine="parallel")  # 合并 + 去重 + 重排
+```
+
+设置默认引擎顺序：
+
+```sh
+export WEBSEARCH_PRIORITY="brave,tavily,searxng"
+```
+
+## 开发
+
+```sh
+pip install -e ".[dev]"
+pytest
+```
+
+发布由 tag（`v*`）触发 `release.yml`：校验版本号、打 tag、构建、发布到 PyPI、
+创建 GitHub Release 并推送 GHCR 镜像。
+
+## 许可证
+
+MIT。`src/polyseek/_vendor/` 下的 vendored 模块保留各自许可证（MIT）。
+polyseek 不收集任何遥测数据。

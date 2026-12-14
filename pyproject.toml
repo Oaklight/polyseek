@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "polyseek"
-description = "Standalone web search providers (mwmbl, marginalia, brave, tavily, searxng, etc.)"
+description = "One search() call, ten engines: unified, zero-dependency web search for LLM agents (mwmbl, Marginalia, SearXNG, Brave, Tavily, Serper, Bright Data, Scrapeless, Reddit, GitHub)"
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Oaklight", email = "oaklight@gmx.com" }]
