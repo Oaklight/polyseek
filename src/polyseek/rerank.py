@@ -238,7 +238,7 @@ def _engine_rank(result: SearchResult, fallback_pos: int) -> int:
 def _strip_engine_rank(results: list[SearchResult]) -> None:
     for r in results:
         with suppress(AttributeError):
-            del r._engine_rank  # type: ignore[attr-defined]
+            del r._engine_rank  # ty: ignore[missing-attribute]
 
 
 def _fuse(engine_rank: int, bm25_normalized: float) -> float:

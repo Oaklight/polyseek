@@ -523,7 +523,7 @@ class WebSearch:
         merged: list[SearchResult] = []
         for name in engine_names:
             for rank, result in enumerate(per_engine.get(name, []), start=1):
-                result._engine_rank = rank  # consumed (and stripped) by rerank
+                result._engine_rank = rank  # ty: ignore[missing-attribute]  # consumed (and stripped) by rerank
                 merged.append(result)
 
         if not merged:
