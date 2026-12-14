@@ -8,9 +8,7 @@ consumers should use the host application's fetch implementation.
 
 from __future__ import annotations
 
-from typing import Any
-
-from typing import cast
+from typing import Any, cast
 
 from ._vendor.httpclient import Client, Response
 from ._vendor.soup import Soup
