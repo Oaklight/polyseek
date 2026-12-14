@@ -547,3 +547,135 @@ class TestSearchParallel:
         ws = WebSearch()
         results = ws.search("python", engine="parallel", count=3)
         assert len(results) == 3
+
+
+# ---------------------------------------------------------------------------
+# Cooldown behavior
+# ---------------------------------------------------------------------------
+
+import time  # noqa: E402
+
+from polyseek.base import SearchBackendError  # noqa: E402
+
+
+class TestCooldown:
+    def test_failure_marks_cooldown_and_skips_next_call(self, mock_engines):
+        tavily = MagicMock()
+        tavily.search.side_effect = SearchBackendError("backend down")
+        brave = MagicMock()
+        brave.search.return_value = [_make_result("brave-result")]
+        mock_engines["tavily"] = tavily
+        mock_engines["brave"] = brave
+
+        ws = WebSearch()
+        r1 = ws.search("python")
+        assert r1[0].title == "brave-result"
+        assert tavily.search.call_count == 1
+
+        r2 = ws.search("python")
+        assert r2[0].title == "brave-result"
+        # tavily is in cooldown and must not be attempted again
+        assert tavily.search.call_count == 1
+
+    def test_cooldown_expires(self, mock_engines):
+        tavily = MagicMock()
+        tavily.search.side_effect = [
+            SearchBackendError("backend down"),
+            [_make_result("tavily-back")],
+        ]
+        mock_engines["tavily"] = tavily
+        mock_engines["brave"] = MagicMock()
+        mock_engines["brave"].search.return_value = [_make_result("brave-result")]
+
+        ws = WebSearch()
+        ws.search("python")
+        assert "tavily" in ws._cooldowns
+        # Force expiry
+        ws._cooldowns["tavily"] = time.monotonic() - 1
+        results = ws.search("python")
+        assert results[0].title == "tavily-back"
+        assert tavily.search.call_count == 2
+
+    def test_cooldown_disabled_with_zero(self, mock_engines):
+        tavily = MagicMock()
+        tavily.search.side_effect = SearchBackendError("backend down")
+        brave = MagicMock()
+        brave.search.return_value = [_make_result("brave-result")]
+        mock_engines["tavily"] = tavily
+        mock_engines["brave"] = brave
+
+        ws = WebSearch(cooldown_seconds=0)
+        ws.search("python")
+        ws.search("python")
+        assert tavily.search.call_count == 2
+        assert ws._cooldowns == {}
+
+    def test_non_backend_errors_do_not_trigger_cooldown(self, mock_engines):
+        tavily = MagicMock()
+        tavily.search.side_effect = RuntimeError("some bug")
+        brave = MagicMock()
+        brave.search.return_value = [_make_result("brave-result")]
+        mock_engines["tavily"] = tavily
+        mock_engines["brave"] = brave
+
+        ws = WebSearch()
+        ws.search("python")
+        ws.search("python")
+        assert tavily.search.call_count == 2
+        assert "tavily" not in ws._cooldowns
+
+    def test_list_engines_reports_configured_during_cooldown(self, mock_engines):
+        tavily = MagicMock()
+        tavily.search.side_effect = SearchBackendError("down")
+        mock_engines["tavily"] = tavily
+
+        ws = WebSearch()
+        with pytest.raises(RuntimeError):
+            ws.search("python")
+        assert ws._in_cooldown("tavily")
+        # list_engines still reports configuration, not cooldown state
+        assert ws.list_engines()["tavily"] is True
+        assert ws.cooldown_status()["tavily"] > 0
+
+    def test_all_engines_in_cooldown_raises_with_message(self, mock_engines):
+        for name in ("tavily", "brave", "serper", "brightdata", "scrapeless", "searxng"):
+            engine = MagicMock()
+            engine.search.side_effect = SearchBackendError(f"{name} down")
+            mock_engines[name] = engine
+
+        ws = WebSearch()
+        with pytest.raises(RuntimeError, match="[Aa]ll attempted engines"):
+            ws.search("python")
+        with pytest.raises(RuntimeError, match="cooldown"):
+            ws.search("python")
+
+    def test_parallel_skips_cooldown_engine(self, mock_engines, monkeypatch):
+        monkeypatch.setenv("WEBSEARCH_PARALLEL_ENGINES", "brave,tavily")
+        brave = MagicMock()
+        brave.search.side_effect = SearchBackendError("brave down")
+        tavily = MagicMock()
+        tavily.search.return_value = [_make_result("tavily-ok")]
+        mock_engines["brave"] = brave
+        mock_engines["tavily"] = tavily
+
+        ws = WebSearch()
+        first = ws.search("python", engine="parallel")
+        assert [r.title for r in first] == ["tavily-ok"]
+        assert brave.search.call_count == 1
+
+        second = ws.search("python", engine="parallel")
+        assert [r.title for r in second] == ["tavily-ok"]
+        # brave was in cooldown and was skipped
+        assert brave.search.call_count == 1
+
+    def test_success_clears_cooldown(self, mock_engines):
+        tavily = MagicMock()
+        tavily.search.return_value = [_make_result("tavily-ok")]
+        mock_engines["tavily"] = tavily
+
+        ws = WebSearch()
+        # Simulate a prior failure putting tavily in cooldown
+        ws._cooldowns["tavily"] = time.monotonic() + 300
+        # Explicit engine call still runs and clears the cooldown on success
+        ws.search("python", engine="tavily")
+        assert "tavily" not in ws._cooldowns
