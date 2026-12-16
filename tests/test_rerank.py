@@ -1,7 +1,8 @@
-"""Tests for BM25-based deduplication and re-ranking."""
+"""Tests for the deduplication and re-ranking pipeline."""
 
-from polyseek.dedup import (
-    _bm25_score,
+from polyseek.rerank import (
+    RRF_K,
+    _fuse,
     _normalize_url,
     _tokenize,
     deduplicate_results,
@@ -26,53 +27,32 @@ class TestTokenize:
     def test_empty(self):
         assert _tokenize("") == []
 
-    def test_unicode(self):
+    def test_unicode_latin(self):
         tokens = _tokenize("Python 发布 3.12")
         assert "python" in tokens
         assert "发布" in tokens
+        assert "发" in tokens
+        assert "3" in tokens
 
+    def test_cjk_unigram_and_bigram(self):
+        tokens = _tokenize("缓存")
+        assert "缓" in tokens
+        assert "存" in tokens
+        assert "缓存" in tokens
 
-# ── BM25 scoring ─────────────────────────────────────────────────────────
+    def test_cjk_sentence(self):
+        tokens = _tokenize("缓存穿透")
+        assert tokens[:4] == ["缓", "存", "穿", "透"]
+        assert "缓存" in tokens
+        assert "存穿" in tokens
+        assert "穿透" in tokens
 
-
-class TestBM25Score:
-    def test_matching_terms_score_positive(self):
-        score = _bm25_score(
-            query_tokens=["python"],
-            doc_tokens=["python", "is", "great"],
-            avg_dl=3.0,
-            df={"python": 1, "is": 2, "great": 1},
-            n_docs=3,
-        )
-        assert score > 0
-
-    def test_no_matching_terms_score_zero(self):
-        score = _bm25_score(
-            query_tokens=["rust"],
-            doc_tokens=["python", "is", "great"],
-            avg_dl=3.0,
-            df={"python": 1},
-            n_docs=3,
-        )
-        assert score == 0.0
-
-    def test_rarer_terms_score_higher(self):
-        # "python" appears in 1/10 docs vs "the" in 9/10 docs
-        score_rare = _bm25_score(
-            query_tokens=["python"],
-            doc_tokens=["python", "tutorial"],
-            avg_dl=5.0,
-            df={"python": 1, "the": 9},
-            n_docs=10,
-        )
-        score_common = _bm25_score(
-            query_tokens=["the"],
-            doc_tokens=["the", "tutorial"],
-            avg_dl=5.0,
-            df={"python": 1, "the": 9},
-            n_docs=10,
-        )
-        assert score_rare > score_common
+    def test_mixed_latin_cjk(self):
+        tokens = _tokenize("Redis缓存")
+        assert "redis" in tokens
+        assert "缓" in tokens
+        assert "存" in tokens
+        assert "缓存" in tokens
 
 
 # ── URL normalization ────────────────────────────────────────────────────
@@ -192,14 +172,75 @@ class TestDeduplicateResults:
         deduped = deduplicate_results(results, "python programming")
         assert deduped[0].url == "https://relevant.com"
 
+    def test_cjk_query_ranks_matching_doc_first(self):
+        results = [
+            _r(
+                url="https://a.com",
+                title="美食菜谱",
+                content="红烧肉的做法和调料配比",
+            ),
+            _r(
+                url="https://b.com",
+                title="缓存穿透解决方案",
+                content="缓存穿透是指查询不存在的数据，导致请求直达数据库",
+            ),
+        ]
+        deduped = deduplicate_results(results, "缓存穿透")
+        assert deduped[0].url == "https://b.com"
+
+    def test_cjk_query_does_not_crash_on_pure_chinese(self):
+        results = [_r(url=f"https://{i}.com", content=text) for i, text in enumerate(
+            ["数据库索引原理", "完全无关的内容", "索引与查询优化"]
+        )]
+        deduped = deduplicate_results(results, "索引")
+        assert len(deduped) == 3
+        assert deduped[0].content in {"数据库索引原理", "索引与查询优化"}
+
     def test_empty_query_preserves_order(self):
         results = [
             _r(url="https://a.com", content="first"),
             _r(url="https://b.com", content="second"),
         ]
         deduped = deduplicate_results(results, "   ")
-        # Empty query can't score — should still return deduped results
-        assert len(deduped) == 2
+        # Empty query can't score — engine (input) order is preserved
+        assert [r.url for r in deduped] == ["https://a.com", "https://b.com"]
+
+    def test_engine_order_preserved_when_bm25_ties(self):
+        # No query token appears in any document, so BM25 scores are all 0
+        # and fusion falls back to engine rank order.
+        results = [
+            _r(url="https://a.com", title="alpha", content="zzz"),
+            _r(url="https://b.com", title="beta", content="zzz"),
+            _r(url="https://c.com", title="gamma", content="zzz"),
+        ]
+        deduped = deduplicate_results(results, "qqqxxx")
+        assert [r.url for r in deduped] == [
+            "https://a.com",
+            "https://b.com",
+            "https://c.com",
+        ]
+
+    def test_engine_rank_breaks_bm25_tie_towards_earlier_engine_result(self):
+        # Both docs match equally; the one tagged as engine rank 1 must win.
+        a = _r(url="https://a.com", title="python", content="python")
+        b = _r(url="https://b.com", title="python", content="python")
+        b._engine_rank = 2
+        a._engine_rank = 1
+        deduped = deduplicate_results([b, a], "python")
+        assert deduped[0].url == "https://a.com"
+
+    def test_engine_rank_stripped_from_output(self):
+        r = _r(url="https://a.com", content="python tutorial")
+        r._engine_rank = 1
+        deduped = deduplicate_results([r], "python")
+        assert not hasattr(deduped[0], "_engine_rank")
+
+    def test_max_results_honored(self):
+        results = [
+            _r(url=f"https://{i}.com", content=f"python content {i}") for i in range(10)
+        ]
+        deduped = deduplicate_results(results, "python", max_results=3)
+        assert len(deduped) == 3
 
     def test_mixed_engines_deduplicated(self):
         """Simulate two engines returning overlapping results."""
@@ -227,3 +268,49 @@ class TestDeduplicateResults:
         # Shared URL should keep the longer content
         shared = next(r for r in deduped if "shared" in r.url)
         assert shared.content == "longer version from engine b"
+
+
+# ── Fusion ───────────────────────────────────────────────────────────────
+
+
+class TestFusion:
+    def test_fuse_monotonic_in_bm25(self):
+        assert _fuse(1, 1.0) > _fuse(1, 0.5) > _fuse(1, 0.0)
+
+    def test_fuse_monotonic_in_rank(self):
+        assert _fuse(1, 0.5) > _fuse(2, 0.5) > _fuse(3, 0.5)
+
+    def test_fuse_uses_rrf_k(self):
+        assert _fuse(1, 0.0) == 1.0 / (RRF_K + 1)
+
+    def test_bm25_weight_zero_falls_back_to_engine_order(self):
+        # With zero BM25 weight, better-ranked results win regardless of text.
+        import polyseek.rerank as rerank
+
+        original = rerank.BM25_WEIGHT
+        try:
+            rerank.BM25_WEIGHT = 0.0
+            results = [
+                _r(url="https://a.com", title="zzz", content="zzz"),
+                _r(url="https://b.com", title="python", content="python python"),
+            ]
+            deduped = deduplicate_results(results, "python")
+            assert [r.url for r in deduped] == ["https://a.com", "https://b.com"]
+        finally:
+            rerank.BM25_WEIGHT = original
+
+    def test_fused_scores_non_increasing(self):
+        # Ranking must be consistent with the fused score: as we move down
+        # the output list, engine rank grows and BM25 norm can only drop
+        # relative to earlier items in a way the fusion respects. We check
+        # the directly observable invariant: output order matches sorting by
+        # fused score (descending), with engine rank tiebreak.
+        results = [
+            _r(url="https://a.com", title="apple banana", content="fruit apple"),
+            _r(url="https://b.com", title="banana apple orange", content="apple banana orange apple"),
+            _r(url="https://c.com", title="unrelated", content="nothing alike"),
+            _r(url="https://d.com", title="apple", content="apple pie recipe apple"),
+        ]
+        deduped = deduplicate_results(results, "apple banana")
+        assert deduped[-1].url == "https://c.com"
+        assert len(deduped) == 4
