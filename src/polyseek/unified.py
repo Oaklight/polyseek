@@ -5,8 +5,8 @@ Wraps all available search providers behind a single ``search()`` method with an
 
 - ``"auto"`` (default) — try engines sequentially in priority order, return
   the first successful result.
-- ``"parallel"`` — query multiple engines concurrently, deduplicate and
-  re-rank results with BM25 scoring.
+- ``"parallel"`` — query multiple engines concurrently and re-rank
+  results (BM25F fused with engine rank).
 - ``"<name>"`` — use a specific engine directly.
 
 Engines are instantiated lazily and skipped when their API keys are missing.
@@ -21,7 +21,7 @@ from typing import Literal, cast
 
 from ._vendor.structlog import get_logger
 from .base import TIMEOUT_DEFAULT, BaseSearch
-from .dedup import deduplicate_results
+from .rerank import deduplicate_results
 from .search_result import SearchResult
 
 logger = get_logger()
@@ -180,12 +180,31 @@ class WebSearch:
     engines (missing API keys) are skipped automatically.
     """
 
-    def __init__(self, priority: str | None = None):
+    def __init__(
+        self,
+        priority: str | None = None,
+        rerank_enabled: bool | None = None,
+        rerank_rrf_k: float | None = None,
+        rerank_engine_weight: float | None = None,
+        rerank_bm25_weight: float | None = None,
+        rerank_title_weight: float | None = None,
+        rerank_content_weight: float | None = None,
+        rerank_url_weight: float | None = None,
+        rerank_k1: float | None = None,
+        rerank_b: float | None = None,
+    ):
         """Initialize the unified WebSearch wrapper.
 
         Args:
             priority: Optional comma-separated engine priority. Falls back to
                 ``WEBSEARCH_PRIORITY`` env var, then ``_DEFAULT_PRIORITY``.
+            rerank_enabled: Master switch for deduplication + BM25 re-ranking
+                in ``engine="parallel"``.  ``None`` reads
+                ``POLYSEEK_RERANK_ENABLED`` (default enabled).
+            rerank_rrf_k, rerank_engine_weight, rerank_bm25_weight,
+                rerank_title_weight, rerank_content_weight, rerank_url_weight,
+                rerank_k1, rerank_b: Tunables for the reranker.  Priority:
+                explicit arg > ``POLYSEEK_RERANK_*`` env var > default.
         """
         self._priority: list[str] = _resolve_priority(priority)
         self._parallel_engines: list[str] = _resolve_parallel_engines()
@@ -193,6 +212,19 @@ class WebSearch:
         self._engine_cache: dict[str, BaseSearch] = {}
         # Narrow the ``engine`` parameter type to only the configured engines
         self._narrow_engine_annotation()
+
+        # Rerank config: explicit arg wins over POLYSEEK_RERANK_* env vars, then defaults.
+        self._rerank_kwargs: dict[str, bool | float | None] = {
+            "enabled": rerank_enabled,
+            "rrf_k": rerank_rrf_k,
+            "engine_weight": rerank_engine_weight,
+            "bm25_weight": rerank_bm25_weight,
+            "title_weight": rerank_title_weight,
+            "content_weight": rerank_content_weight,
+            "url_weight": rerank_url_weight,
+            "k1": rerank_k1,
+            "b": rerank_b,
+        }
 
     def _narrow_engine_annotation(self) -> None:
         """Replace ``self.search`` with a per-instance copy whose ``engine``
@@ -303,7 +335,7 @@ class WebSearch:
         pick a specific engine unless you have a reason to.
 
         Use ``engine="parallel"`` to query multiple engines simultaneously
-        and get deduplicated, BM25-ranked results for higher quality.
+        and get deduplicated, re-ranked results for higher quality.
 
         IMPORTANT: For time-sensitive queries (e.g., "recent news", "latest
         updates", "today's events"), first obtain the current date/time using
@@ -467,7 +499,7 @@ class WebSearch:
             timeout: Per-engine timeout.
 
         Returns:
-            Deduplicated, BM25-ranked results from all successful engines.
+            Deduplicated, re-ranked results (engine rank fused with BM25).
 
         Raises:
             RuntimeError: If no parallel engines are configured.
@@ -487,8 +519,12 @@ class WebSearch:
                 timeout=timeout,
             )
 
-        # Query all engines concurrently.
-        all_results: list[SearchResult] = []
+        # Query all engines concurrently, keeping each engine's results in
+        # the order the engine returned them. The merged list is built in
+        # configured-engine order afterwards so downstream re-ranking sees a
+        # deterministic order and each result carries its rank within its
+        # originating engine.
+        per_engine: dict[str, list[SearchResult]] = {}
         engine_names = [name for name, _ in engines]
         logger.debug(f"Parallel search with engines: {engine_names}")
 
@@ -507,7 +543,7 @@ class WebSearch:
                 try:
                     results = future.result()
                     if results:
-                        all_results.extend(results)
+                        per_engine[name] = list(results)
                         logger.debug(f"Engine {name!r} returned {len(results)} results")
                     else:
                         logger.debug(f"Engine {name!r} returned no results")
@@ -516,7 +552,13 @@ class WebSearch:
                         f"Parallel engine {name!r} failed: {type(e).__name__}: {e}"
                     )
 
-        if not all_results:
+        merged: list[SearchResult] = []
+        for name in engine_names:
+            for rank, result in enumerate(per_engine.get(name, []), start=1):
+                result._engine_rank = rank  # ty: ignore[missing-attribute]  # consumed (and stripped) by rerank
+                merged.append(result)
+
+        if not merged:
             logger.info("All parallel engines returned empty; falling back to auto")
             return self._search_auto(
                 query,
@@ -524,6 +566,6 @@ class WebSearch:
                 timeout=timeout,
             )
 
-        # Deduplicate and re-rank with BM25.
-        deduped = deduplicate_results(all_results, query)
+        # Deduplicate and re-rank (engine-rank + BM25 fusion).
+        deduped = deduplicate_results(merged, query, **self._rerank_kwargs)  # type: ignore[arg-type]
         return deduped[:max_results]
