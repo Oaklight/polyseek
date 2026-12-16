@@ -3,7 +3,7 @@
 Install: pip install polyseek
 """
 
-__version__ = "0.15.1"
+__version__ = "0.15.0.dev1"
 
 from .base import SearchBackendError
 from .engines import (
