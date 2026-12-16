@@ -47,6 +47,7 @@ knobs are module-level constants.
 from __future__ import annotations
 
 import html
+import os as _os
 import re
 from contextlib import suppress
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit
@@ -54,7 +55,30 @@ from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit
 from ._vendor.sparse_search import SparseIndex
 from .search_result import SearchResult
 
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = _os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off", ""}
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = _os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
 # ── Tunable constants ─────────────────────────────────────────────────────
+# All of these can be overridden per-deployment via env vars
+# (POLYSEEK_RERANK_*) or per-instance via WebSearch(...).  The resolver
+# order is: constructor arg > env var > this default.
+#: Whether re-ranking (dedup + BM25/RRF) is enabled by default.
+RERANK_ENABLED_DEFAULT = _env_bool("POLYSEEK_RERANK_ENABLED", True)
 #: RRF constant controlling how quickly the engine-rank contribution decays.
 RRF_K = 60
 #: Weight of the engine-rank term in the fused score.
@@ -68,6 +92,47 @@ URL_WEIGHT = 0.5
 #: Okapi BM25 parameters.
 BM25_K1 = 1.5
 BM25_B = 0.75
+
+
+def resolve_rerank_params(
+    *,
+    enabled: bool | None = None,
+    rrf_k: float | None = None,
+    engine_weight: float | None = None,
+    bm25_weight: float | None = None,
+    title_weight: float | None = None,
+    content_weight: float | None = None,
+    url_weight: float | None = None,
+    k1: float | None = None,
+    b: float | None = None,
+) -> dict[str, bool | float]:
+    """Resolve effective rerank parameters.
+
+    Priority: explicit arg > ``POLYSEEK_RERANK_*`` env var > module default.
+    Callers may pass a subset; ``None`` means "not specified".
+    """
+    return {
+        "enabled": RERANK_ENABLED_DEFAULT if enabled is None else enabled,
+        "rrf_k": _env_float("POLYSEEK_RERANK_RRF_K", RRF_K) if rrf_k is None else rrf_k,
+        "engine_weight": _env_float("POLYSEEK_RERANK_ENGINE_WEIGHT", ENGINE_WEIGHT)
+        if engine_weight is None
+        else engine_weight,
+        "bm25_weight": _env_float("POLYSEEK_RERANK_BM25_WEIGHT", BM25_WEIGHT)
+        if bm25_weight is None
+        else bm25_weight,
+        "title_weight": _env_float("POLYSEEK_RERANK_TITLE_WEIGHT", TITLE_WEIGHT)
+        if title_weight is None
+        else title_weight,
+        "content_weight": _env_float("POLYSEEK_RERANK_CONTENT_WEIGHT", CONTENT_WEIGHT)
+        if content_weight is None
+        else content_weight,
+        "url_weight": _env_float("POLYSEEK_RERANK_URL_WEIGHT", URL_WEIGHT)
+        if url_weight is None
+        else url_weight,
+        "k1": _env_float("POLYSEEK_RERANK_BM25_K1", BM25_K1) if k1 is None else k1,
+        "b": _env_float("POLYSEEK_RERANK_BM25_B", BM25_B) if b is None else b,
+    }
+
 
 # Query parameters injected by analytics / ad platforms.  Stripping these
 # prevents the same page from appearing as two different URLs when engines
@@ -241,25 +306,38 @@ def _strip_engine_rank(results: list[SearchResult]) -> None:
             del r._engine_rank  # ty: ignore[missing-attribute]
 
 
-def _fuse(engine_rank: int, bm25_normalized: float) -> float:
+def _fuse(
+    engine_rank: int,
+    bm25_normalized: float,
+    *,
+    rrf_k: float = RRF_K,
+    engine_weight: float = ENGINE_WEIGHT,
+    bm25_weight: float = BM25_WEIGHT,
+) -> float:
     """Fuse engine rank and normalized BM25 score (see module docstring)."""
-    return ENGINE_WEIGHT / (RRF_K + engine_rank) + BM25_WEIGHT * bm25_normalized
+    return engine_weight / (rrf_k + engine_rank) + bm25_weight * bm25_normalized
 
 
 def _bm25_scores(
     docs: list[SearchResult],
     query: str,
+    *,
+    k1: float = BM25_K1,
+    b: float = BM25_B,
+    title_weight: float = TITLE_WEIGHT,
+    content_weight: float = CONTENT_WEIGHT,
+    url_weight: float = URL_WEIGHT,
 ) -> list[float]:
     """BM25F score for each doc, aligned with ``docs`` order (0 for misses)."""
     index = SparseIndex(
         variant="bm25",
-        k1=BM25_K1,
-        b=BM25_B,
+        k1=k1,
+        b=b,
         delta=0.0,
         field_weights={
-            "title": TITLE_WEIGHT,
-            "content": CONTENT_WEIGHT,
-            "url": URL_WEIGHT,
+            "title": title_weight,
+            "content": content_weight,
+            "url": url_weight,
         },
         tokenize=_tokenize,
     )
@@ -288,6 +366,15 @@ def deduplicate_results(
     query: str,
     *,
     max_results: int | None = None,
+    enabled: bool | None = None,
+    rrf_k: float | None = None,
+    engine_weight: float | None = None,
+    bm25_weight: float | None = None,
+    title_weight: float | None = None,
+    content_weight: float | None = None,
+    url_weight: float | None = None,
+    k1: float | None = None,
+    b: float | None = None,
 ) -> list[SearchResult]:
     """Deduplicate and re-rank search results.
 
@@ -313,6 +400,20 @@ def deduplicate_results(
     Returns:
         Deduplicated results, best first.
     """
+    cfg = resolve_rerank_params(
+        enabled=enabled,
+        rrf_k=rrf_k,
+        engine_weight=engine_weight,
+        bm25_weight=bm25_weight,
+        title_weight=title_weight,
+        content_weight=content_weight,
+        url_weight=url_weight,
+        k1=k1,
+        b=b,
+    )
+    if cfg["enabled"] is False:
+        return list(results[:max_results] if max_results is not None else results)
+
     if not results:
         return []
 
@@ -342,7 +443,15 @@ def deduplicate_results(
         return unique[:max_results] if max_results is not None else unique
 
     # ── Step 2: BM25F scores ─────────────────────────────────────────────
-    raw_scores = _bm25_scores(unique, query)
+    raw_scores = _bm25_scores(
+        unique,
+        query,
+        k1=cfg["k1"],
+        b=cfg["b"],
+        title_weight=cfg["title_weight"],
+        content_weight=cfg["content_weight"],
+        url_weight=cfg["url_weight"],
+    )
     max_score = max(raw_scores, default=0.0)
     normalized = (
         [s / max_score for s in raw_scores] if max_score > 0.0 else [0.0] * len(unique)
@@ -350,7 +459,17 @@ def deduplicate_results(
 
     # ── Step 3: fuse and sort ─────────────────────────────────────────────
     fused = [
-        (_fuse(rank, norm), rank, pos)
+        (
+            _fuse(
+                rank,
+                norm,
+                rrf_k=cfg["rrf_k"],
+                engine_weight=cfg["engine_weight"],
+                bm25_weight=cfg["bm25_weight"],
+            ),
+            rank,
+            pos,
+        )
         for pos, (rank, norm) in enumerate(zip(engine_ranks, normalized, strict=True))
     ]
     order_idx = sorted(range(len(unique)), key=lambda i: (-fused[i][0], fused[i][1], i))

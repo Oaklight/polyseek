@@ -189,9 +189,12 @@ class TestDeduplicateResults:
         assert deduped[0].url == "https://b.com"
 
     def test_cjk_query_does_not_crash_on_pure_chinese(self):
-        results = [_r(url=f"https://{i}.com", content=text) for i, text in enumerate(
-            ["数据库索引原理", "完全无关的内容", "索引与查询优化"]
-        )]
+        results = [
+            _r(url=f"https://{i}.com", content=text)
+            for i, text in enumerate(
+                ["数据库索引原理", "完全无关的内容", "索引与查询优化"]
+            )
+        ]
         deduped = deduplicate_results(results, "索引")
         assert len(deduped) == 3
         assert deduped[0].content in {"数据库索引原理", "索引与查询优化"}
@@ -307,7 +310,11 @@ class TestFusion:
         # fused score (descending), with engine rank tiebreak.
         results = [
             _r(url="https://a.com", title="apple banana", content="fruit apple"),
-            _r(url="https://b.com", title="banana apple orange", content="apple banana orange apple"),
+            _r(
+                url="https://b.com",
+                title="banana apple orange",
+                content="apple banana orange apple",
+            ),
             _r(url="https://c.com", title="unrelated", content="nothing alike"),
             _r(url="https://d.com", title="apple", content="apple pie recipe apple"),
         ]

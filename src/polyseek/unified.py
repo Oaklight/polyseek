@@ -180,12 +180,31 @@ class WebSearch:
     engines (missing API keys) are skipped automatically.
     """
 
-    def __init__(self, priority: str | None = None):
+    def __init__(
+        self,
+        priority: str | None = None,
+        rerank_enabled: bool | None = None,
+        rerank_rrf_k: float | None = None,
+        rerank_engine_weight: float | None = None,
+        rerank_bm25_weight: float | None = None,
+        rerank_title_weight: float | None = None,
+        rerank_content_weight: float | None = None,
+        rerank_url_weight: float | None = None,
+        rerank_k1: float | None = None,
+        rerank_b: float | None = None,
+    ):
         """Initialize the unified WebSearch wrapper.
 
         Args:
             priority: Optional comma-separated engine priority. Falls back to
                 ``WEBSEARCH_PRIORITY`` env var, then ``_DEFAULT_PRIORITY``.
+            rerank_enabled: Master switch for deduplication + BM25 re-ranking
+                in ``engine="parallel"``.  ``None`` reads
+                ``POLYSEEK_RERANK_ENABLED`` (default enabled).
+            rerank_rrf_k, rerank_engine_weight, rerank_bm25_weight,
+                rerank_title_weight, rerank_content_weight, rerank_url_weight,
+                rerank_k1, rerank_b: Tunables for the reranker.  Priority:
+                explicit arg > ``POLYSEEK_RERANK_*`` env var > default.
         """
         self._priority: list[str] = _resolve_priority(priority)
         self._parallel_engines: list[str] = _resolve_parallel_engines()
@@ -193,6 +212,19 @@ class WebSearch:
         self._engine_cache: dict[str, BaseSearch] = {}
         # Narrow the ``engine`` parameter type to only the configured engines
         self._narrow_engine_annotation()
+
+        # Rerank config: explicit arg wins over POLYSEEK_RERANK_* env vars, then defaults.
+        self._rerank_kwargs: dict[str, bool | float | None] = {
+            "enabled": rerank_enabled,
+            "rrf_k": rerank_rrf_k,
+            "engine_weight": rerank_engine_weight,
+            "bm25_weight": rerank_bm25_weight,
+            "title_weight": rerank_title_weight,
+            "content_weight": rerank_content_weight,
+            "url_weight": rerank_url_weight,
+            "k1": rerank_k1,
+            "b": rerank_b,
+        }
 
     def _narrow_engine_annotation(self) -> None:
         """Replace ``self.search`` with a per-instance copy whose ``engine``
@@ -535,5 +567,5 @@ class WebSearch:
             )
 
         # Deduplicate and re-rank (engine-rank + BM25 fusion).
-        deduped = deduplicate_results(merged, query)
+        deduped = deduplicate_results(merged, query, **self._rerank_kwargs)  # type: ignore[arg-type]
         return deduped[:max_results]
