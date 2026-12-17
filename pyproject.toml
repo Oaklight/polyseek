@@ -43,9 +43,16 @@ Issues = "https://github.com/Oaklight/polyseek/issues"
 [project.optional-dependencies]
 dev = ["pytest", "pytest-asyncio",
     "python-dotenv>=1.0.0", "ruff", "ty", "pre-commit"]
+server = ["toolregistry>=0.21.0", "toolregistry-server>=0.9.0"]
+server-openapi = ["polyseek[server]", "toolregistry-server[gateway]"]
+server-mcp = ["polyseek[server]", "toolregistry-server[mcp]"]
+server-all = ["polyseek[server-openapi]", "polyseek[server-mcp]"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.scripts]
+polyseek-server = "polyseek.server:main"
 
 [tool.setuptools.dynamic]
 version = { attr = "polyseek.__version__" }
