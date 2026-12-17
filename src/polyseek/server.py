@@ -148,7 +148,15 @@ class PolyseekApp(App):  # type: ignore[valid-type,misc]
         if "registry" in kwargs and kwargs["registry"] is not None:
             return kwargs["registry"]
         # Otherwise build one, forwarding any WebSearch kwargs.
-        merged = {**self._polyseek_kwargs, **{k: v for k, v in kwargs.items() if k not in ("config_path", "profile", "write_config", "strict_spec_regex")}}
+        merged = {
+            **self._polyseek_kwargs,
+            **{
+                k: v
+                for k, v in kwargs.items()
+                if k
+                not in ("config_path", "profile", "write_config", "strict_spec_regex")
+            },
+        }
         return build_registry(**merged)
 
 
@@ -169,6 +177,7 @@ def build_app(**kwargs) -> _App:
 # CLI entry point (``polyseek-server`` console script).
 # ---------------------------------------------------------------------------
 
+
 def main(argv: list[str] | None = None) -> None:
     """CLI: ``polyseek-server openapi|mcp|gateway [options]``.
 
@@ -180,16 +189,22 @@ def main(argv: list[str] | None = None) -> None:
     import argparse
     import sys
 
-    parser = argparse.ArgumentParser(prog="polyseek-server", description="Polyseek standalone server")
+    parser = argparse.ArgumentParser(
+        prog="polyseek-server", description="Polyseek standalone server"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_openapi = sub.add_parser("openapi", help="Serve OpenAPI (REST)")
     p_openapi.add_argument("--host", default="127.0.0.1")
     p_openapi.add_argument("--port", type=int, default=8000)
-    p_openapi.add_argument("--reload", action="store_true", help="Auto-reload on code changes")
+    p_openapi.add_argument(
+        "--reload", action="store_true", help="Auto-reload on code changes"
+    )
 
     p_mcp = sub.add_parser("mcp", help="Serve MCP")
-    p_mcp.add_argument("--transport", choices=["stdio", "sse", "streamable-http"], default="stdio")
+    p_mcp.add_argument(
+        "--transport", choices=["stdio", "sse", "streamable-http"], default="stdio"
+    )
     p_mcp.add_argument("--host", default="127.0.0.1")
     p_mcp.add_argument("--port", type=int, default=8000)
 
