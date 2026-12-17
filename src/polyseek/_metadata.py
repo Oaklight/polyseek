@@ -5,7 +5,10 @@ When the ``[server]`` extra is installed this module mirrors
 declarations without reaching into the Hub package.
 """
 
-from toolregistry import copy_tool_metadata, tool_metadata  # type: ignore[import-not-found]
+from toolregistry import (  # type: ignore[import-not-found]
+    copy_tool_metadata,
+    tool_metadata,
+)
 
 copy_declaration = copy_tool_metadata
 
