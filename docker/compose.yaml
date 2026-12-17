@@ -1,0 +1,59 @@
+services:
+  gateway:
+    image: caddy:2-alpine
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - openapi
+      - mcp-streamable-http
+      - mcp-sse
+    restart: unless-stopped
+
+  openapi:
+    image: oaklight/polyseek:${IMAGE_TAG:-latest}
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    command:
+      [
+        "polyseek-server",
+        "openapi",
+        "--host=0.0.0.0",
+        "--port=8000",
+      ]
+    restart: unless-stopped
+
+  mcp-streamable-http:
+    image: oaklight/polyseek:${IMAGE_TAG:-latest}
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    command:
+      [
+        "polyseek-server",
+        "mcp",
+        "--transport=streamable-http",
+        "--host=0.0.0.0",
+        "--port=8000",
+      ]
+    restart: unless-stopped
+
+  mcp-sse:
+    image: oaklight/polyseek:${IMAGE_TAG:-latest}
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    command:
+      [
+        "polyseek-server",
+        "mcp",
+        "--transport=sse",
+        "--host=0.0.0.0",
+        "--port=8000",
+      ]
+    restart: unless-stopped

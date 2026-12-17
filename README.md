@@ -6,9 +6,9 @@
   <a href="https://pypi.org/project/polyseek/"><img src="https://img.shields.io/pypi/v/polyseek?color=green" alt="PyPI"></a>
   <a href="https://test.pypi.org/project/polyseek/"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftest.pypi.org%2Fpypi%2Fpolyseek%2Fjson&query=%24.info.version&label=TestPyPI&color=blue" alt="TestPyPI"></a>
   <a href="https://github.com/Oaklight/polyseek/releases/latest"><img src="https://img.shields.io/github/v/release/Oaklight/polyseek?color=green" alt="Release"></a>
+  <br>
   <a href="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml"><img src="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://hub.docker.com/r/oaklight/polyseek"><img src="https://img.shields.io/docker/v/oaklight/polyseek?sort=semver&label=Docker%20Hub&color=blue" alt="Docker Hub"></a>
-  <a href="https://hub.docker.com/r/oaklight/polyseek"><img src="https://img.shields.io/docker/pulls/oaklight/polyseek?color=blue" alt="Docker pulls"></a>
 </p>
 
 <p align="center">
@@ -128,7 +128,33 @@ Set a default engine order:
 export WEBSEARCH_PRIORITY="brave,tavily,searxng"
 ```
 
+## Docker
+
+The `docker/` directory defines a Caddy-gated deployment exposing OpenAPI,
+MCP streamable HTTP and MCP SSE from one configuration:
+
+```sh
+cd docker
+cp .env.sample .env   # add search provider keys (all optional)
+docker compose up -d
+```
+
+- OpenAPI docs: `http://localhost:8080/docs`
+- MCP streamable HTTP: `http://localhost:8080/mcp`
+- MCP SSE: `http://localhost:8080/sse`
+
+For a local image build: `docker compose -f compose.dev.yaml up --build`.
+
+Single-process modes are also available directly:
+
+```sh
+polyseek-server openapi --host 0.0.0.0 --port 8000
+polyseek-server mcp --transport streamable-http --host 0.0.0.0 --port 8000
+polyseek-server mcp --transport sse --host 0.0.0.0 --port 8000
+```
+
 ## Development
+
 
 ```sh
 pip install -e ".[dev]"

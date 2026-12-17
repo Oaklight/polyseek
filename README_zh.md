@@ -6,9 +6,9 @@
   <a href="https://pypi.org/project/polyseek/"><img src="https://img.shields.io/pypi/v/polyseek?color=green" alt="PyPI"></a>
   <a href="https://test.pypi.org/project/polyseek/"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftest.pypi.org%2Fpypi%2Fpolyseek%2Fjson&query=%24.info.version&label=TestPyPI&color=blue" alt="TestPyPI"></a>
   <a href="https://github.com/Oaklight/polyseek/releases/latest"><img src="https://img.shields.io/github/v/release/Oaklight/polyseek?color=green" alt="Release"></a>
+  <br>
   <a href="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml"><img src="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://hub.docker.com/r/oaklight/polyseek"><img src="https://img.shields.io/docker/v/oaklight/polyseek?sort=semver&label=Docker%20Hub&color=blue" alt="Docker Hub"></a>
-  <a href="https://hub.docker.com/r/oaklight/polyseek"><img src="https://img.shields.io/docker/pulls/oaklight/polyseek?color=blue" alt="Docker pulls"></a>
 </p>
 
 <p align="center">
@@ -92,7 +92,33 @@ ws.search("query", engine="parallel")  # 合并 + 去重 + 重排
 export WEBSEARCH_PRIORITY="brave,tavily,searxng"
 ```
 
+## Docker
+
+`docker/` 目录提供由 Caddy 网关前置的部署，同时暴露 OpenAPI、MCP streamable
+HTTP 和 MCP SSE：
+
+```sh
+cd docker
+cp .env.sample .env   # 填写搜索提供商 key（全部可选）
+docker compose up -d
+```
+
+- OpenAPI 文档：`http://localhost:8080/docs`
+- MCP streamable HTTP：`http://localhost:8080/mcp`
+- MCP SSE：`http://localhost:8080/sse`
+
+本地构建镜像：`docker compose -f compose.dev.yaml up --build`。
+
+也可以直接单进程运行各模式：
+
+```sh
+polyseek-server openapi --host 0.0.0.0 --port 8000
+polyseek-server mcp --transport streamable-http --host 0.0.0.0 --port 8000
+polyseek-server mcp --transport sse --host 0.0.0.0 --port 8000
+```
+
 ## 开发
+
 
 ```sh
 pip install -e ".[dev]"
