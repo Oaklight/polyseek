@@ -7,12 +7,13 @@
   <a href="https://test.pypi.org/project/polyseek/"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftest.pypi.org%2Fpypi%2Fpolyseek%2Fjson&query=%24.info.version&label=TestPyPI&color=blue" alt="TestPyPI"></a>
   <a href="https://github.com/Oaklight/polyseek/releases/latest"><img src="https://img.shields.io/github/v/release/Oaklight/polyseek?color=green" alt="Release"></a>
   <a href="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml"><img src="https://github.com/Oaklight/polyseek/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://hub.docker.com/r/oaklight/polyseek"><img src="https://img.shields.io/docker/v/oaklight/polyseek?sort=semver&label=Docker%20Hub&color=blue" alt="Docker Hub"></a>
+  <a href="https://hub.docker.com/r/oaklight/polyseek"><img src="https://img.shields.io/docker/pulls/oaklight/polyseek?color=blue" alt="Docker pulls"></a>
 </p>
 
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+">
-  <img src="https://img.shields.io/badge/runtime%20deps-zero-brightgreen.svg" alt="zero runtime dependencies">
 </p>
 
 <p align="center">
