@@ -112,7 +112,9 @@ def resolve_rerank_params(
     Callers may pass a subset; ``None`` means "not specified".
     """
     return {
-        "enabled": _env_bool("POLYSEEK_RERANK_ENABLED", RERANK_ENABLED_DEFAULT) if enabled is None else enabled,
+        "enabled": _env_bool("POLYSEEK_RERANK_ENABLED", RERANK_ENABLED_DEFAULT)
+        if enabled is None
+        else enabled,
         "rrf_k": _env_float("POLYSEEK_RERANK_RRF_K", RRF_K) if rrf_k is None else rrf_k,
         "engine_weight": _env_float("POLYSEEK_RERANK_ENGINE_WEIGHT", ENGINE_WEIGHT)
         if engine_weight is None
