@@ -135,7 +135,7 @@ pytest
 ```
 
 Release is by tag (`v*`) through the `release.yml` workflow: verify version,
-tag, build, publish to PyPI, create a GitHub release and a GHCR image.
+tag, build, publish to PyPI, create a GitHub release and a Docker Hub image (`oaklight/polyseek`).
 
 ## Changelog
 

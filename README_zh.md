@@ -99,7 +99,7 @@ pytest
 ```
 
 发布由 tag（`v*`）触发 `release.yml`：校验版本号、打 tag、构建、发布到 PyPI、
-创建 GitHub Release 并推送 GHCR 镜像。
+创建 GitHub Release 并推送 Docker Hub 镜像（`oaklight/polyseek`）。
 
 ## 许可证
 
