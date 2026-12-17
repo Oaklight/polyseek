@@ -11,7 +11,7 @@ on its own. Tags `v0.1.0`–`v0.4.0` on this repository were pre-release tags ma
 under its earlier names (`websearch` → `searchweb` → `polyseek`); the first
 published release of the standalone package is **0.14.0**.
 
-## [0.15.0] - 2026-12-17
+## [0.16.1] - 2026-12-17
 
 ### Added
 
