@@ -29,7 +29,7 @@ def requires_env(*envs: str):
     """
 
     def decorator(cls: type) -> type:
-        cls._required_envs = list(envs)  # ty: ignore[missing-attribute]
+        setattr(cls, "_required_envs", list(envs))  # noqa: B010
         return cls
 
     return decorator

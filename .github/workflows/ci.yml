@@ -33,7 +33,6 @@ jobs:
               - '.pre-commit-config.yaml'
               - '.github/workflows/ci.yml'
             docker:
-              - 'Dockerfile'
               - 'docker/**'
               - '.github/workflows/ci.yml'
 
@@ -45,7 +44,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
-      - run: pip install -e ".[dev]" --extra-index-url https://test.pypi.org/simple/ --prefer-binary
+      - run: pip install -e ".[dev,server]" --extra-index-url https://test.pypi.org/simple/ --prefer-binary
       - uses: pre-commit/action@v3.0.1
 
   test:
@@ -68,4 +67,4 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: docker/build-push-action@v6
-        with: { context: ., push: false, tags: polyseek:ci }
+        with: { context: ., file: docker/Dockerfile, push: false, tags: polyseek:ci }

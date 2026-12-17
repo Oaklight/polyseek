@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import types
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Literal, cast
+from typing import Literal, TypedDict, cast
 
 from ._vendor.structlog import get_logger
 from .base import TIMEOUT_DEFAULT, BaseSearch
@@ -25,6 +25,20 @@ from .rerank import deduplicate_results
 from .search_result import SearchResult
 
 logger = get_logger()
+
+
+class _RerankKwargs(TypedDict, total=False):
+    """Typed kwargs forwarded from :class:`WebSearch` to ``deduplicate_results``."""
+
+    enabled: bool | None
+    rrf_k: float | None
+    engine_weight: float | None
+    bm25_weight: float | None
+    title_weight: float | None
+    content_weight: float | None
+    url_weight: float | None
+    k1: float | None
+    b: float | None
 
 
 # Static type for the ``engine`` parameter. Always exposed in source-level
@@ -214,7 +228,7 @@ class WebSearch:
         self._narrow_engine_annotation()
 
         # Rerank config: explicit arg wins over POLYSEEK_RERANK_* env vars, then defaults.
-        self._rerank_kwargs: dict[str, bool | float | None] = {
+        self._rerank_kwargs: _RerankKwargs = {
             "enabled": rerank_enabled,
             "rrf_k": rerank_rrf_k,
             "engine_weight": rerank_engine_weight,
@@ -252,8 +266,8 @@ class WebSearch:
         new_func.__annotations__["engine"] = narrowed_literal
         meta = getattr(original, "__tool_metadata__", None)
         if meta is not None:
-            new_func.__tool_metadata__ = dict(meta)  # ty: ignore[missing-attribute]
-        self.search = types.MethodType(new_func, self)  # type: ignore[method-assign]
+            vars(new_func)["__tool_metadata__"] = dict(meta)
+        vars(self)["search"] = types.MethodType(new_func, self)
 
     def _configured_engine_names(self) -> list[str]:
         """Return configured engine names, priority engines first.
@@ -555,7 +569,7 @@ class WebSearch:
         merged: list[SearchResult] = []
         for name in engine_names:
             for rank, result in enumerate(per_engine.get(name, []), start=1):
-                result._engine_rank = rank  # ty: ignore[missing-attribute]  # consumed (and stripped) by rerank
+                vars(result)["_engine_rank"] = rank  # consumed (and stripped) by rerank
                 merged.append(result)
 
         if not merged:
@@ -567,5 +581,5 @@ class WebSearch:
             )
 
         # Deduplicate and re-rank (engine-rank + BM25 fusion).
-        deduped = deduplicate_results(merged, query, **self._rerank_kwargs)  # type: ignore[arg-type]
+        deduped = deduplicate_results(merged, query, **self._rerank_kwargs)
         return deduped[:max_results]
