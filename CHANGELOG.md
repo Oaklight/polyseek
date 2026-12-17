@@ -11,6 +11,28 @@ on its own. Tags `v0.1.0`–`v0.4.0` on this repository were pre-release tags ma
 under its earlier names (`websearch` → `searchweb` → `polyseek`); the first
 published release of the standalone package is **0.14.0**.
 
+## [0.15.0] - 2026-12-17
+
+### Added
+
+- BM25F + engine-rank fusion re-ranking for parallel search (`rerank.py`):
+  URL normalization, deduplication, CJK tokenizer, BM25F scoring and RRF
+  fusion (``RRF_K=60``). Configurable via ``WebSearch(rerank_*)`` kwargs or
+  ``POLYSEEK_RERANK_*`` env vars; global kill switch
+  ``POLYSEEK_RERANK_ENABLED`` read lazily per call.
+- Standalone server layer (`server.py`, ``[server]`` extra): ``build_registry``,
+  ``PolyseekApp`` and ``polyseek-server openapi|mcp|gateway`` expose
+  ``web/search`` + ``web/list_engines`` via ``toolregistry-server``. Core
+  stays zero-deps; ``[server]``, ``[server-openapi]``, ``[server-mcp]`` and
+  ``[server-all]`` pull ``toolregistry`` + ``toolregistry-server``.
+- Docker image now installs ``.[server]`` and serves ``polyseek-server openapi``.
+
+### Fixed
+
+- ``POLYSEEK_RERANK_ENABLED`` evaluated at import time — deployment env
+  toggles set after import (e.g. Docker) had no effect. Now read lazily in
+  ``resolve_rerank_params``.
+
 ## [0.14.0] - 2026-12-14
 
 ### Added
