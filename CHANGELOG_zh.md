@@ -5,6 +5,30 @@
 polyseek 于 hub **v0.13.0**（2026-11-10）时从 [toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) 中抽出。
 下方 `<= 0.13.0` 的条目自 hub 的 changelog 迁移而来（仅保留搜索相关内容），版本号因此保持连续：本包就是同一份代码，只是单独发布。`v0.1.0`–`v0.4.0` 是在多次改名（websearch → searchweb → polyseek）过程中打的预发布 tag；独立包首个正式发布版本为 **0.14.0**。
 
+## [未发布]
+
+### 变更
+
+- **Server 层迁移到 toolregistry-server 0.13**：`polyseek-server` 改用
+  `toolregistry_server.cli.CLI`，提供 `openapi` / `mcp` / `gateway` / `keys`
+  （以及 `local-hub` / `hub-shim`）子命令，从而支持网关认证（`--tokens`、
+  `--keys-db`）和服务端管理面板（`gateway --admin --admin-token-file`）。
+  服务子命令接受 polyseek 搜索参数（`--priority`、`--rerank-enabled`、
+  `--rerank-*`）。省略 `--config` 时使用包内自带的空配置
+  （`src/polyseek/data/default.yaml`）。编程接口 `build_registry` /
+  `build_app` / `PolyseekApp` 保持不变。
+- **破坏性变更 — CLI**：旧的独立参数已移除。`openapi` 的 `--reload` 不再
+  存在（如需监听配置文件请用 `--config-reload`）；`openapi` 默认绑定
+  `0.0.0.0`（原为 `127.0.0.1`），与 `toolregistry-server` 一致。
+- **破坏性变更 — 依赖**：`polyseek[server]` 现要求
+  `toolregistry>=0.24.0,<1.0.0` 与 `toolregistry-server>=0.13.0`；所有
+  server extra 使用相同下限。
+- **破坏性变更 — Docker**：镜像改为建立在
+  `oaklight/toolregistry-server:0.13.0` 之上，只安装 `polyseek`。默认命令为
+  `polyseek-server gateway --host=0.0.0.0 --port=8000`。Compose 改为端口 8000
+  上的单个网关服务（`PORT`，默认 `8000`），不再使用三服务 Caddy 栈；
+  `Caddyfile` 与 `GATEWAY_PORT` 已移除。
+
 ## [0.14.0] - 2026-12-14
 
 ### 新增

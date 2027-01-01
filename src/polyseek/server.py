@@ -20,7 +20,7 @@ Usage (CLI)::
 
     polyseek-server openapi --host 0.0.0.0 --port 8000
     polyseek-server mcp --transport stdio
-    polyseek-server gateway --host 0.0.0.0 --port 8000 --mcp
+    polyseek-server gateway --host 0.0.0.0 --port 8000
 
 The Hub continues to expose polyseek through its own
 ``toolregistry_hub.polyseek_tool.WebSearch`` wrapper and
@@ -30,6 +30,10 @@ is **not** on that path and does not change Hub behaviour.
 
 from __future__ import annotations
 
+import argparse
+from pathlib import Path
+from typing import Any
+
 try:
     from toolregistry import (
         ToolRegistry,
@@ -37,11 +41,31 @@ try:
     )
     from toolregistry_server import ServerIdentity
     from toolregistry_server.app import App
+    from toolregistry_server.cli import CLI
 except ImportError as exc:  # pragma: no cover — requires the [server] extra
     raise ImportError(
         "polyseek server layer requires the [server] extra: "
         "pip install 'polyseek[server]' (pulls toolregistry + toolregistry-server)"
     ) from exc
+
+#: :class:`WebSearch` constructor options accepted from Python kwargs and
+#: exposed as ``polyseek-server`` CLI flags on the serving subcommands.
+_WEBSEARCH_KWARGS = frozenset(
+    {
+        "priority",
+        "rerank_enabled",
+        "rerank_rrf_k",
+        "rerank_engine_weight",
+        "rerank_bm25_weight",
+        "rerank_title_weight",
+        "rerank_content_weight",
+        "rerank_url_weight",
+        "rerank_k1",
+        "rerank_b",
+    }
+)
+
+_DEFAULT_CONFIG = Path(__file__).with_name("data") / "default.yaml"
 
 
 def build_registry(**kwargs) -> ToolRegistry:
@@ -110,22 +134,21 @@ class PolyseekApp(App):
             description="Unified web search (10 engines) — standalone server",
         )
         super().__init__(identity=ident)
-        self._polyseek_kwargs = kwargs
+        self._polyseek_kwargs: dict[str, Any] = {
+            k: v for k, v in kwargs.items() if k in _WEBSEARCH_KWARGS
+        }
 
     def prepare_registry(self, **kwargs) -> ToolRegistry:
         # Allow direct registry injection (e.g. build_registry() result).
-        if "registry" in kwargs and kwargs["registry"] is not None:
+        if kwargs.get("registry") is not None:
             return kwargs["registry"]
-        # Otherwise build one, forwarding any WebSearch kwargs.
-        merged = {
-            **self._polyseek_kwargs,
-            **{
-                k: v
-                for k, v in kwargs.items()
-                if k
-                not in ("config_path", "profile", "write_config", "strict_spec_regex")
-            },
-        }
+        # Build a registry from WebSearch kwargs only; serving options
+        # (config_path, host, port, oauth, ...) must not reach WebSearch.
+        merged = dict(self._polyseek_kwargs)
+        for key in _WEBSEARCH_KWARGS:
+            value = kwargs.get(key)
+            if value is not None:
+                merged[key] = value
         return build_registry(**merged)
 
 
@@ -147,51 +170,130 @@ def build_app(**kwargs) -> PolyseekApp:
 # ---------------------------------------------------------------------------
 
 
-def main(argv: list[str] | None = None) -> None:
-    """CLI: ``polyseek-server openapi|mcp|gateway [options]``.
+class PolyseekCLI(CLI):
+    """``polyseek-server`` command line on the toolregistry-server CLI.
 
-    Delegates to ``toolregistry-server``'s CLI via :class:`PolyseekApp`
-    so flags stay in sync. Hub flags (``--admin-port`` etc.) are not
-    exposed here — this is the standalone surface only.
+    Every serving command (``openapi``, ``mcp``, ``gateway``) accepts the
+    Polyseek search flags. When ``--config`` is omitted the packaged empty
+    config is used; :class:`PolyseekApp` builds its registry directly, so the
+    file only supplies OAuth and gateway settings.
     """
-    import argparse
-    import sys
 
-    parser = argparse.ArgumentParser(
-        prog="polyseek-server", description="Polyseek standalone server"
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
+    def __init__(self, app: PolyseekApp | None = None) -> None:
+        super().__init__(app=app or PolyseekApp())
 
-    p_openapi = sub.add_parser("openapi", help="Serve OpenAPI (REST)")
-    p_openapi.add_argument("--host", default="127.0.0.1")
-    p_openapi.add_argument("--port", type=int, default=8000)
-    p_openapi.add_argument(
-        "--reload", action="store_true", help="Auto-reload on code changes"
-    )
+    def configure_subparsers(
+        self, subparsers: dict[str, argparse.ArgumentParser]
+    ) -> None:
+        for name in ("openapi", "mcp", "gateway"):
+            parser = subparsers.get(name)
+            if parser is None:
+                continue
+            parser.set_defaults(config=str(_DEFAULT_CONFIG))
+            parser.add_argument(
+                "--priority",
+                default=None,
+                metavar="ENGINES",
+                help=(
+                    "Comma-separated engine priority, e.g. brave,tavily,searxng "
+                    "(overrides WEBSEARCH_PRIORITY)"
+                ),
+            )
+            parser.add_argument(
+                "--rerank-enabled",
+                dest="rerank_enabled",
+                action=argparse.BooleanOptionalAction,
+                default=None,
+                help=(
+                    "Enable or disable deduplication + BM25 re-ranking in "
+                    "parallel mode (overrides POLYSEEK_RERANK_ENABLED)"
+                ),
+            )
+            parser.add_argument(
+                "--rerank-rrf-k",
+                dest="rerank_rrf_k",
+                type=float,
+                default=None,
+                metavar="K",
+                help="RRF rank-fusion constant for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-engine-weight",
+                dest="rerank_engine_weight",
+                type=float,
+                default=None,
+                metavar="WEIGHT",
+                help="Engine-rank weight for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-bm25-weight",
+                dest="rerank_bm25_weight",
+                type=float,
+                default=None,
+                metavar="WEIGHT",
+                help="BM25 score weight for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-title-weight",
+                dest="rerank_title_weight",
+                type=float,
+                default=None,
+                metavar="WEIGHT",
+                help="BM25 title field weight for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-content-weight",
+                dest="rerank_content_weight",
+                type=float,
+                default=None,
+                metavar="WEIGHT",
+                help="BM25 content field weight for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-url-weight",
+                dest="rerank_url_weight",
+                type=float,
+                default=None,
+                metavar="WEIGHT",
+                help="BM25 URL field weight for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-k1",
+                dest="rerank_k1",
+                type=float,
+                default=None,
+                metavar="K1",
+                help="BM25 k1 parameter for re-ranking",
+            )
+            parser.add_argument(
+                "--rerank-b",
+                dest="rerank_b",
+                type=float,
+                default=None,
+                metavar="B",
+                help="BM25 b parameter for re-ranking",
+            )
 
-    p_mcp = sub.add_parser("mcp", help="Serve MCP")
-    p_mcp.add_argument(
-        "--transport", choices=["stdio", "sse", "streamable-http"], default="stdio"
-    )
-    p_mcp.add_argument("--host", default="127.0.0.1")
-    p_mcp.add_argument("--port", type=int, default=8000)
+    def dispatch(self, parsed: argparse.Namespace) -> None:
+        app = self.app
+        if isinstance(app, PolyseekApp):
+            updates = {
+                name: getattr(parsed, name)
+                for name in _WEBSEARCH_KWARGS
+                if hasattr(parsed, name) and getattr(parsed, name) is not None
+            }
+            if updates:
+                app._polyseek_kwargs.update(updates)
+        super().dispatch(parsed)
 
-    p_gateway = sub.add_parser("gateway", help="Serve unified gateway (OpenAPI + MCP)")
-    p_gateway.add_argument("--host", default="0.0.0.0")
-    p_gateway.add_argument("--port", type=int, default=8000)
 
-    args = parser.parse_args(argv)
-    app = PolyseekApp()
+def main(argv: list[str] | None = None) -> None:
+    """CLI: ``polyseek-server openapi|mcp|gateway|keys ...``.
 
-    if args.command == "openapi":
-        app.serve_openapi(host=args.host, port=args.port, reload=args.reload)
-    elif args.command == "mcp":
-        app.serve_mcp(transport=args.transport, host=args.host, port=args.port)
-    elif args.command == "gateway":
-        app.serve_gateway(host=args.host, port=args.port)
-    else:  # pragma: no cover
-        parser.print_help()
-        sys.exit(2)
+    Delegates to ``toolregistry-server``'s CLI via :class:`PolyseekCLI`
+    so subcommands and flags stay in sync.
+    """
+    return PolyseekCLI().main(argv)
 
 
 if __name__ == "__main__":  # pragma: no cover

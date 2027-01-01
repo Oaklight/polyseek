@@ -1,67 +1,21 @@
 services:
-  gateway:
-    image: caddy:2-alpine
+  polyseek:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: oaklight/polyseek:local
     ports:
-      - "${GATEWAY_PORT:-8080}:8080"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on:
-      - openapi
-      - mcp-streamable-http
-      - mcp-sse
-    restart: unless-stopped
-
-  openapi:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-    image: oaklight/polyseek:local
-    expose:
-      - "8000"
+      - "${PORT:-8000}:8000"
     env_file:
       - .env
+    # The gateway serves OpenAPI (/openapi), MCP streamable HTTP (/mcp),
+    # legacy SSE (/sse) and the opt-in admin panel (/admin) on one port.
+    # Enable the admin panel by adding:
+    #   --admin --admin-token-file /config/admin-token
     command:
       [
         "polyseek-server",
-        "openapi",
-        "--host=0.0.0.0",
-        "--port=8000",
-      ]
-    restart: unless-stopped
-
-  mcp-streamable-http:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-    image: oaklight/polyseek:local
-    expose:
-      - "8000"
-    env_file:
-      - .env
-    command:
-      [
-        "polyseek-server",
-        "mcp",
-        "--transport=streamable-http",
-        "--host=0.0.0.0",
-        "--port=8000",
-      ]
-    restart: unless-stopped
-
-  mcp-sse:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-    image: oaklight/polyseek:local
-    expose:
-      - "8000"
-    env_file:
-      - .env
-    command:
-      [
-        "polyseek-server",
-        "mcp",
-        "--transport=sse",
+        "gateway",
         "--host=0.0.0.0",
         "--port=8000",
       ]

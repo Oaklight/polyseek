@@ -99,8 +99,9 @@ export WEBSEARCH_PRIORITY="brave,tavily,searxng"
 
 ## Docker
 
-The `docker/` directory defines a Caddy-gated deployment exposing OpenAPI,
-MCP streamable HTTP and MCP SSE from one configuration:
+The Docker image is built on `oaklight/toolregistry-server` and installs only
+`polyseek`. The `docker/` directory contains the `Dockerfile`, a `compose.yaml`
+that runs the single gateway process, and `.env.sample`:
 
 ```sh
 cd docker
@@ -108,19 +109,34 @@ cp .env.sample .env   # add search provider keys (all optional)
 docker compose up -d
 ```
 
-- OpenAPI docs: `http://localhost:8080/docs`
-- MCP streamable HTTP: `http://localhost:8080/mcp`
-- MCP SSE: `http://localhost:8080/sse`
+- OpenAPI docs: `http://localhost:8000/openapi/docs`
+- OpenAPI document: `http://localhost:8000/openapi/openapi.json`
+- MCP streamable HTTP: `http://localhost:8000/mcp`
+- MCP SSE: `http://localhost:8000/sse`
 
 For a local image build: `docker compose -f compose.dev.yaml up --build`.
 
-Single-process modes are also available directly:
+`polyseek-server` uses the `toolregistry-server` CLI: `openapi`, `mcp`,
+`gateway` and `keys` subcommands are available, including gateway
+authentication (`--tokens`, `--keys-db`) and the opt-in admin panel
+(`gateway --admin --admin-token-file`). Polyseek search flags (`--priority`,
+`--rerank-enabled`, `--rerank-*`) are accepted by `openapi`, `mcp` and
+`gateway`; `--config` defaults to the packaged empty config.
 
 ```sh
+polyseek-server gateway --host 0.0.0.0 --port 8000
 polyseek-server openapi --host 0.0.0.0 --port 8000
 polyseek-server mcp --transport streamable-http --host 0.0.0.0 --port 8000
 polyseek-server mcp --transport sse --host 0.0.0.0 --port 8000
 ```
+
+> **Breaking (next release):** the old standalone flags are gone.
+> `polyseek-server openapi --reload` no longer exists (use `--config-reload`
+> to watch the config file), and `openapi` now binds `0.0.0.0` by default
+> (was `127.0.0.1`). The server layer now requires
+> `toolregistry>=0.24.0,<1.0.0` and `toolregistry-server>=0.13.0`. The
+> three-service Caddy Compose stack is replaced by one gateway service on
+> port 8000 (`GATEWAY_PORT` -> `PORT`).
 
 ## Development
 
