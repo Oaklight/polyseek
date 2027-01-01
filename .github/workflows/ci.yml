@@ -66,5 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Ensure dist/ exists
+        run: mkdir -p dist
       - uses: docker/build-push-action@v6
         with: { context: ., file: docker/Dockerfile, push: false, tags: polyseek:ci }
