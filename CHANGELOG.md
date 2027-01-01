@@ -11,6 +11,33 @@ on its own. Tags `v0.1.0`–`v0.4.0` on this repository were pre-release tags ma
 under its earlier names (`websearch` → `searchweb` → `polyseek`); the first
 published release of the standalone package is **0.14.0**.
 
+## [Unreleased]
+
+### Changed
+
+- **Server layer on toolregistry-server 0.13**: `polyseek-server` now uses
+  `toolregistry_server.cli.CLI` with `openapi` / `mcp` / `gateway` / `keys`
+  (plus `local-hub` / `hub-shim`) subcommands, so gateway authentication
+  (`--tokens`, `--keys-db`) and the server admin panel (`gateway --admin
+  --admin-token-file`) are available. Polyseek search flags (`--priority`,
+  `--rerank-enabled`, `--rerank-*`) are accepted by the serving subcommands.
+  A packaged empty default config (`src/polyseek/data/default.yaml`) is used
+  when `--config` is omitted. Programmatic `build_registry` / `build_app` /
+  `PolyseekApp` APIs are unchanged.
+- **Breaking — CLI**: the old standalone flags are removed. `--reload` on
+  `openapi` no longer exists (use `--config-reload` to watch the config
+  file), and `openapi` now binds `0.0.0.0` by default (was `127.0.0.1`),
+  matching `toolregistry-server`.
+- **Breaking — Dependencies**: `polyseek[server]` now requires
+  `toolregistry>=0.24.0,<1.0.0` and `toolregistry-server>=0.13.0`; all server
+  extras share the same floor.
+- **Breaking — Docker**: the image is built on
+  `oaklight/toolregistry-server:0.13.0` and installs only `polyseek`. The
+  default command is `polyseek-server gateway --host=0.0.0.0 --port=8000`.
+  Compose runs one gateway service on port 8000 (`PORT`, default `8000`)
+  instead of the three-service Caddy stack; `Caddyfile` and `GATEWAY_PORT`
+  are removed.
+
 ## [0.16.1] - 2026-12-17
 
 ### Added

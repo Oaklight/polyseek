@@ -94,8 +94,9 @@ export WEBSEARCH_PRIORITY="brave,tavily,searxng"
 
 ## Docker
 
-`docker/` 目录提供由 Caddy 网关前置的部署，同时暴露 OpenAPI、MCP streamable
-HTTP 和 MCP SSE：
+Docker 镜像建立在 `oaklight/toolregistry-server` 基镜像之上，只安装 `polyseek`。
+`docker/` 目录包含 `Dockerfile`、运行单个网关进程的 `compose.yaml` 以及
+`.env.sample`：
 
 ```sh
 cd docker
@@ -103,19 +104,32 @@ cp .env.sample .env   # 填写搜索提供商 key（全部可选）
 docker compose up -d
 ```
 
-- OpenAPI 文档：`http://localhost:8080/docs`
-- MCP streamable HTTP：`http://localhost:8080/mcp`
-- MCP SSE：`http://localhost:8080/sse`
+- OpenAPI 文档：`http://localhost:8000/openapi/docs`
+- OpenAPI 文档 JSON：`http://localhost:8000/openapi/openapi.json`
+- MCP streamable HTTP：`http://localhost:8000/mcp`
+- MCP SSE：`http://localhost:8000/sse`
 
 本地构建镜像：`docker compose -f compose.dev.yaml up --build`。
 
-也可以直接单进程运行各模式：
+`polyseek-server` 使用 `toolregistry-server` 的 CLI：提供 `openapi`、`mcp`、
+`gateway`、`keys` 子命令，包含网关认证（`--tokens`、`--keys-db`）和可选管理面板
+（`gateway --admin --admin-token-file`）。`openapi`、`mcp`、`gateway` 均接受
+polyseek 搜索参数（`--priority`、`--rerank-enabled`、`--rerank-*`）；省略
+`--config` 时使用包内自带的空配置。
 
 ```sh
+polyseek-server gateway --host 0.0.0.0 --port 8000
 polyseek-server openapi --host 0.0.0.0 --port 8000
 polyseek-server mcp --transport streamable-http --host 0.0.0.0 --port 8000
 polyseek-server mcp --transport sse --host 0.0.0.0 --port 8000
 ```
+
+> **破坏性变更（下一版本）**：旧的独立参数已移除。
+> `polyseek-server openapi --reload` 不再存在（如需监听配置文件请用
+> `--config-reload`），`openapi` 默认绑定 `0.0.0.0`（原为 `127.0.0.1`）。
+> server 层现要求 `toolregistry>=0.24.0,<1.0.0` 与
+> `toolregistry-server>=0.13.0`。三服务 Caddy Compose 栈改为端口 8000 上的
+> 单个网关服务（`GATEWAY_PORT` 改为 `PORT`）。
 
 ## 开发
 
