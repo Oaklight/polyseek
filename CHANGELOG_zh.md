@@ -7,6 +7,23 @@ polyseek 于 hub **v0.13.0**（2026-11-10）时从 [toolregistry-hub](https://gi
 
 ## [未发布]
 
+### 新增
+
+- **学术搜索（`polyseek.academics`）**：学术搜索子系统从
+  `toolregistry-hub` 迁入本包。`AcademicSearch` 调度 OpenAlex 与 arXiv 引擎
+  （`OpenAlexSearch`、`ArxivSearch`），保留原有的 `engine` / `count` /
+  `fallback` / `timeout` 参数与 `ACADEMIC_SEARCH_PRIORITY` 环境变量。
+  `PaperResult` 与 `AcademicSearchBackendError` 从 `polyseek` 导出。OpenAlex
+  免密钥即可通过 polite pool 使用（`OPENALEX_API_KEY`、`OPENALEX_MAILTO`
+  可选）。核心仍保持零依赖。
+- **独立 server 的学术搜索工具**：`polyseek.server.build_registry()` 现同时把
+  `AcademicSearch` 注册到 `academics` 命名空间，因此 `polyseek-server` 提供
+  `academics-search` 与 `academics-list_engines`。`@tool_metadata` 在
+  `registry.register` 之前应用：`academics-search` 带 `network` + `read_only`
+  （`openWorldHint: true`，标题 `Academic Search`），
+  `academics-list_engines` 仅带 `read_only`（`defer`、`openWorldHint: false`），
+  与 hub 声明及标签审计保持一致。
+
 ### 变更
 
 - **Server 层迁移到 toolregistry-server 0.13**：`polyseek-server` 改用

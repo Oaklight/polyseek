@@ -24,7 +24,8 @@
 
 polyseek 是一个独立库，为 LLM Agent 提供统一的接口访问十种网络搜索后端：
 mwmbl、Marginalia、SearXNG、Brave、Tavily、Serper、Bright Data、Scrapeless、
-Reddit 和 GitHub。**零运行时依赖**（纯标准库 + vendored 的 MIT 许可模块），
+Reddit 和 GitHub，以及基于 OpenAlex 与 arXiv 的学术论文搜索
+（`AcademicSearch`）。**零运行时依赖**（纯标准库 + vendored 的 MIT 许可模块），
 装到哪里都能用，不会迫使你的项目升级任何依赖。
 
 每次调用返回结构化结果（标题、URL、正文、分数）。引擎选择按调用指定：固定
@@ -57,6 +58,24 @@ LLM Agent 的联网搜索要经过各种各样的产品，各自有自己的鉴�
 | Scrapeless | `scrapeless` | `SCRAPELESS_API_KEY` | |
 | Reddit | `reddit` | — | Reddit JSON API |
 | GitHub | `github` | `GITHUB_TOKEN`（可选） | |
+
+## 学术搜索
+
+`AcademicSearch` 按已配置的学术引擎（`openalex`、`arxiv`）调度，参数与网络搜索一致：
+`engine` / `count` / `fallback` / `timeout`。
+
+```python
+from polyseek import AcademicSearch
+
+academic = AcademicSearch()
+results = academic.search("transformer attention", engine="auto", count=5)
+for paper in results:
+    print(paper.title, paper.url)
+```
+
+用 `ACADEMIC_SEARCH_PRIORITY` 调整引擎顺序（默认 `openalex,arxiv`）。OpenAlex
+免密钥即可通过 polite pool 使用；设置 `OPENALEX_API_KEY` 和/或
+`OPENALEX_MAILTO` 可获得更高额度。arXiv 无需密钥。
 
 ## 安装
 
@@ -110,6 +129,9 @@ docker compose up -d
 - MCP SSE：`http://localhost:8000/sse`
 
 本地构建镜像：`docker compose -f compose.dev.yaml up --build`。
+
+独立服务器注册 `web`（`web-search`、`web-list_engines`）与 `academics`
+（`academics-search`、`academics-list_engines`）工具。
 
 `polyseek-server` 使用 `toolregistry-server` 的 CLI：提供 `openapi`、`mcp`、
 `gateway`、`keys` 子命令，包含网关认证（`--tokens`、`--keys-db`）和可选管理面板

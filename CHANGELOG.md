@@ -13,6 +13,25 @@ published release of the standalone package is **0.14.0**.
 
 ## [Unreleased]
 
+### Added
+
+- **Academic search (`polyseek.academics`)**: the academic search subsystem
+  moved here from `toolregistry-hub`. `AcademicSearch` dispatches to the
+  OpenAlex and arXiv engines (`OpenAlexSearch`, `ArxivSearch`) with the same
+  `engine` / `count` / `fallback` / `timeout` options and
+  `ACADEMIC_SEARCH_PRIORITY` environment variable as before. `PaperResult` and
+  `AcademicSearchBackendError` are exported from `polyseek`. OpenAlex works
+  without a key via the polite pool (`OPENALEX_API_KEY` and `OPENALEX_MAILTO`
+  are optional). Core stays zero-dependency.
+- **Standalone server academic tools**: `polyseek.server.build_registry()`
+  now also registers `AcademicSearch` under the `academics` namespace, so
+  `polyseek-server` exposes `academics-search` and
+  `academics-list_engines`. `@tool_metadata` is applied before
+  `registry.register`: `academics-search` is `network` + `read_only`
+  (`openWorldHint: true`, title `Academic Search`), and
+  `academics-list_engines` is `read_only` only (`defer`, `openWorldHint:
+  false`), matching the hub declarations and the tag audit.
+
 ### Changed
 
 - **Server layer on toolregistry-server 0.13**: `polyseek-server` now uses

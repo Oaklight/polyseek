@@ -5,6 +5,13 @@ Install: pip install polyseek
 
 __version__ = "0.16.1"
 
+from .academics import (
+    AcademicSearch,
+    AcademicSearchBackendError,
+    ArxivSearch,
+    OpenAlexSearch,
+    PaperResult,
+)
 from .base import SearchBackendError
 from .engines import (
     BraveSearch,
@@ -35,5 +42,10 @@ __all__ = [
     "SearchBackendError",
     "SearchResult",
     "WebSearch",
+    "AcademicSearch",
+    "AcademicSearchBackendError",
+    "ArxivSearch",
+    "OpenAlexSearch",
+    "PaperResult",
     "__version__",
 ]

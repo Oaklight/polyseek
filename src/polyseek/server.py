@@ -76,7 +76,8 @@ def build_registry(**kwargs) -> ToolRegistry:
     handed to :func:`build_app` or to ``toolregistry_server`` directly.
 
     Returns:
-        A registry with ``WebSearch`` (namespace ``web``) registered. No
+        A registry with ``WebSearch`` (namespace ``web``) and
+        ``AcademicSearch`` (namespace ``academics``) registered. No
         source-manager or profile filtering is applied — callers that need
         those should build via a ``SourceManager`` themselves.
     """
@@ -90,11 +91,13 @@ def build_registry(**kwargs) -> ToolRegistry:
     from toolregistry import ToolTag as _Tag
 
     from ._metadata import tool_metadata
+    from .academics import AcademicSearch
     from .unified import WebSearch
 
-    # Mirror toolregistry_hub.polyseek_tool declarations — keep in sync.
-    # ``list_engines`` is local introspection only (no NETWORK tag), so the
-    # ``local`` profile (which disables network tools) keeps it available.
+    # Mirror toolregistry_hub.polyseek_tool / academics declarations — keep
+    # in sync. ``list_engines`` is local introspection only (no NETWORK tag),
+    # so the ``local`` profile (which disables network tools) keeps it
+    # available.
     tool_metadata(
         defer=True,
         tags={_Tag.READ_ONLY},
@@ -109,11 +112,26 @@ def build_registry(**kwargs) -> ToolRegistry:
         open_world_hint=True,
         title="Web Search",
     )(WebSearch.search)
+    tool_metadata(
+        defer=True,
+        tags={_Tag.READ_ONLY},
+        read_only_hint=True,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )(AcademicSearch.list_engines)
+    tool_metadata(
+        tags={_Tag.NETWORK, _Tag.READ_ONLY},
+        read_only_hint=True,
+        idempotent_hint=False,
+        open_world_hint=True,
+        title="Academic Search",
+    )(AcademicSearch.search)
 
     registry = ToolRegistry(name="polyseek")
-    # Namespace + tags match hub's tools.yaml entry; defer semantics are
+    # Namespaces + tags match hub's tools.yaml entries; defer semantics are
     # left to the caller (RouteTable hides deferred tools by default).
     registry.register(WebSearch, namespace="web")
+    registry.register(AcademicSearch, namespace="academics")
 
     return registry
 
