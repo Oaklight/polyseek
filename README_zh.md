@@ -113,6 +113,22 @@ ws.search("query", engine="brave")     # 单引擎
 ws.search("query", engine="parallel")  # 合并 + 去重 + 重排
 ```
 
+
+### 结果分页
+
+`WebSearch.search` 支持 `offset`（结果行起始偏移，0 起）与 `limit`（每页行数，
+省略时沿用旧的 `count`），以及可选 `max_bytes`（返回 JSON 数组的 UTF-8 字节
+硬上限）。返回值是 `SearchResultPage`（`list[SearchResult]` 的子类），同时提供
+`next_offset`、`has_more`、`byte_length`、`truncated_bytes` 元数据；由于引擎
+不返回总数，`has_more` 在整页返回时作为继续翻页的提示。仅使用 `count` 的
+现有调用仍返回结果头部，行为不变。
+
+```python
+page = ws.search("rust async runtime", count=10, offset=0, limit=10)
+print(page.next_offset, page.has_more)
+next_page = ws.search("rust async runtime", offset=page.next_offset, limit=10)
+```
+
 设置默认引擎顺序：
 
 ```sh

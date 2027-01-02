@@ -15,6 +15,15 @@ published release of the standalone package is **0.14.0**.
 
 ### Added
 
+- **Producer-side search paging**: `WebSearch.search` now accepts `offset`
+  (0-based result index), `limit` (page size, overriding legacy `count`) and
+  `max_bytes` (hard UTF-8 cap on the returned JSON array). Results are paged
+  before serialization and returned as `SearchResultPage`, a
+  `list[SearchResult]` subclass that carries `offset`, `limit`, `returned`,
+  `next_offset`, `has_more`, `total`, `max_bytes`, `byte_length` and
+  `truncated_bytes` metadata. All modes (`auto`, `parallel`, specific engine,
+  fallback) page consistently; `offset`/`limit` are validated as non-negative
+  integers and existing calls keep returning the head of the result list.
 - **Academic search (`polyseek.academics`)**: the academic search subsystem
   moved here from `toolregistry-hub`. `AcademicSearch` dispatches to the
   OpenAlex and arXiv engines (`OpenAlexSearch`, `ArxivSearch`) with the same

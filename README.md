@@ -150,6 +150,23 @@ ws.search("query", engine="brave")   # single engine
 ws.search("query", engine="parallel")  # merged + deduplicated + re-ranked
 ```
 
+
+### Paging results
+
+`WebSearch.search` accepts `offset` (0-based result index) and `limit`
+(page size; defaults to the legacy `count`), plus a hard `max_bytes` cap on
+the returned JSON array. The result is a `SearchResultPage` (a
+`list[SearchResult]`) that also reports `next_offset`, `has_more`,
+`byte_length` and `truncated_bytes`; `has_more` is a continuation hint when
+the page is full, since engines do not report a total. Existing calls with
+`count` keep their head-of-result behaviour.
+
+```python
+page = ws.search("rust async runtime", count=10, offset=0, limit=10)
+print(page.next_offset, page.has_more)
+next_page = ws.search("rust async runtime", offset=page.next_offset, limit=10)
+```
+
 Set a default engine order:
 
 ```sh

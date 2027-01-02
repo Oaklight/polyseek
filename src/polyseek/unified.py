@@ -14,6 +14,7 @@ Engines are instantiated lazily and skipped when their API keys are missing.
 
 from __future__ import annotations
 
+import json
 import os
 import types
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -22,9 +23,152 @@ from typing import Literal, TypedDict, cast
 from ._vendor.structlog import get_logger
 from .base import TIMEOUT_DEFAULT, BaseSearch
 from .rerank import deduplicate_results
-from .search_result import SearchResult
+from .search_result import SearchResult, SearchResultPage
 
 logger = get_logger()
+
+
+#: Minimum byte cap for a JSON result array: ``[]`` is two bytes.
+_MIN_JSON_ARRAY_BYTES = 2
+
+
+def _validate_non_negative_int(value: object, name: str) -> int:
+    """Return *value* as a non-negative int, rejecting bool and non-ints."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
+    return value
+
+
+def _validate_max_bytes(value: int | None) -> int | None:
+    """Validate the optional hard byte cap (at least the empty array size)."""
+    if value is None:
+        return None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or value < _MIN_JSON_ARRAY_BYTES
+    ):
+        raise ValueError(
+            f"max_bytes must be an integer >= {_MIN_JSON_ARRAY_BYTES}, got {value!r}"
+        )
+    return value
+
+
+def _result_payload(result: SearchResult) -> dict[str, object]:
+    """Return the JSON-offset view of one result row."""
+    return {
+        "title": result.title,
+        "url": result.url,
+        "content": result.content,
+        "score": result.score,
+    }
+
+
+def _json_byte_length(value: object) -> int:
+    """Return the compact UTF-8 JSON byte length of *value*."""
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return len(text.encode("utf-8"))
+
+
+def _cut_utf8(text: str, cap: int) -> str:
+    """Truncate *text* to at most *cap* UTF-8 bytes on a character boundary."""
+    raw = text.encode("utf-8")
+    if len(raw) <= cap:
+        return text
+    cut = raw[: max(cap, 0)]
+    while cut:
+        try:
+            return cut.decode("utf-8")
+        except UnicodeDecodeError:
+            cut = cut[:-1]
+    return ""
+
+
+def _apply_max_bytes(
+    results: list[SearchResult], max_bytes: int | None
+) -> tuple[list[SearchResult], bool, int]:
+    """Cap the JSON-array payload to *max_bytes*.
+
+    Rows are kept in order until the next one would cross the cap; trailing
+    rows are dropped.  If even the first row does not fit, its ``content`` is
+    trimmed on a UTF-8 boundary so at least a head of the result is returned.
+
+    Returns:
+        ``(kept_rows, truncated, byte_length)`` where *byte_length* is the
+        compact JSON array size of *kept_rows* in UTF-8 bytes.
+    """
+    if max_bytes is None:
+        payload = [_result_payload(r) for r in results]
+        return list(results), False, _json_byte_length(payload)
+
+    kept: list[SearchResult] = []
+    sizes = [_json_byte_length(_result_payload(r)) for r in results]
+    used = _MIN_JSON_ARRAY_BYTES  # brackets of the JSON array
+    truncated = False
+    for index, result in enumerate(results):
+        extra = sizes[index] + (1 if kept else 0)  # comma before next row
+        if used + extra <= max_bytes:
+            kept.append(result)
+            used += extra
+            continue
+        truncated = True
+        if not kept:
+            # Trim the first row's content to the remaining byte budget.
+            skeleton = _result_payload(result)
+            skeleton["content"] = ""
+            budget = max_bytes - _MIN_JSON_ARRAY_BYTES - _json_byte_length(skeleton)
+            if budget > 0 and result.content:
+                trimmed = _cut_utf8(result.content, budget)
+                if trimmed:
+                    row = _result_payload(result)
+                    row["content"] = trimmed
+                    row_size = _json_byte_length(row)
+                    if _MIN_JSON_ARRAY_BYTES + row_size <= max_bytes:
+                        kept.append(
+                            SearchResult(
+                                title=result.title,
+                                url=result.url,
+                                content=trimmed,
+                                score=result.score,
+                            )
+                        )
+                        used = _MIN_JSON_ARRAY_BYTES + row_size
+        break
+    return kept, truncated, used
+
+
+def _build_page(
+    all_results: list[SearchResult],
+    *,
+    offset: int,
+    limit: int,
+    max_bytes: int | None,
+) -> SearchResultPage:
+    """Slice one page out of *all_results* and attach paging metadata."""
+    raw_page = list(all_results[offset : offset + limit]) if limit > 0 else []
+    full_page_hint = limit > 0 and len(raw_page) == limit
+    kept, truncated_bytes, byte_length = _apply_max_bytes(raw_page, max_bytes)
+    if truncated_bytes:
+        if kept:
+            has_more = len(raw_page) > len(kept) or full_page_hint
+            next_offset = offset + len(kept) if has_more else None
+        else:
+            has_more = False
+            next_offset = None
+    else:
+        has_more = full_page_hint
+        next_offset = offset + len(kept) if has_more else None
+    return SearchResultPage(
+        kept,
+        offset=offset,
+        limit=limit,
+        next_offset=next_offset,
+        has_more=has_more,
+        total=None,
+        max_bytes=max_bytes,
+        byte_length=byte_length,
+        truncated_bytes=truncated_bytes,
+    )
 
 
 class _RerankKwargs(TypedDict, total=False):
@@ -340,7 +484,10 @@ class WebSearch:
         engine: EngineName = "auto",
         fallback: bool = False,
         timeout: float = TIMEOUT_DEFAULT,
-    ) -> list[SearchResult]:
+        offset: int = 0,
+        limit: int | None = None,
+        max_bytes: int | None = None,
+    ) -> SearchResultPage:
         """Perform a web search via the selected engine.
 
         This is the primary tool for web search. Just pass a query — the
@@ -351,13 +498,21 @@ class WebSearch:
         Use ``engine="parallel"`` to query multiple engines simultaneously
         and get deduplicated, re-ranked results for higher quality.
 
+        Results can be paged with ``offset`` and ``limit`` (or the legacy
+        ``count``).  The returned :class:`SearchResultPage` is a
+        ``list[SearchResult]`` and also reports ``next_offset``, ``has_more``
+        and byte-cap metadata.  When a full page is returned
+        (``len(results) == limit``), call again with
+        ``offset=previous_offset + len(results)`` to fetch the next page.
+
         IMPORTANT: For time-sensitive queries (e.g., "recent news", "latest
         updates", "today's events"), first obtain the current date/time using
         the datetime tool. You have no inherent sense of current time.
 
         Args:
             query: The search query string.
-            count: Number of results to return (default 5, max 20).
+            count: Legacy number of results to return (default 5, max 20).
+                Used as the page size when ``limit`` is omitted.
             engine: Search provider. Leave as ``"auto"`` (recommended) to let
                 the server pick the best available engine. Use ``"parallel"``
                 to query multiple engines and merge results. Only set a
@@ -367,28 +522,67 @@ class WebSearch:
                 Ignored when ``engine="parallel"`` (parallel mode has
                 built-in per-engine error handling).
             timeout: Request timeout in seconds.
+            offset: 0-based index of the first result row to return.
+            limit: Maximum number of result rows to return in this page.
+                Overrides ``count`` when given; validated as a non-negative
+                integer.  0 returns an empty page.
+            max_bytes: Optional hard cap on the UTF-8 byte length of the
+                returned compact JSON array.  Rows are dropped from the tail
+                (or the first row's ``content`` is trimmed) to fit.
 
         Returns:
-            List of search results, each with title, url, content, and score.
-        """
-        if not query or not query.strip():
-            return []
+            A :class:`SearchResultPage` (a ``list[SearchResult]``) with
+            paging metadata attributes ``offset``, ``limit``, ``returned``,
+            ``next_offset``, ``has_more``, ``total``, ``max_bytes``,
+            ``byte_length`` and ``truncated_bytes``.  Each result has
+            ``title``, ``url``, ``content`` and ``score``.
 
+        Raises:
+            ValueError: Unknown engine name, or invalid offset/limit/max_bytes.
+            RuntimeError: No engine available (auto mode), or requested engine
+                unavailable with ``fallback=False``.
+        """
+        offset = _validate_non_negative_int(offset, "offset")
+        if limit is not None:
+            limit = _validate_non_negative_int(limit, "limit")
+        max_bytes = _validate_max_bytes(max_bytes)
+        effective_limit = limit if limit is not None else count
+        if isinstance(effective_limit, bool) or not isinstance(effective_limit, int):
+            raise ValueError(
+                f"limit must be a non-negative integer, got {effective_limit!r}"
+            )
+        if effective_limit < 0:
+            raise ValueError(
+                f"limit must be a non-negative integer, got {effective_limit!r}"
+            )
+
+        if not query or not query.strip() or effective_limit == 0:
+            return _build_page(
+                [], offset=offset, limit=effective_limit, max_bytes=max_bytes
+            )
+
+        fetch_count = offset + effective_limit
         engine = cast(EngineName, engine.lower().strip())
 
         if engine == "auto":
-            return self._search_auto(
+            results = self._search_auto(
                 query,
                 exclude=None,
-                max_results=count,
+                max_results=fetch_count,
                 timeout=timeout,
+            )
+            return _build_page(
+                results, offset=offset, limit=effective_limit, max_bytes=max_bytes
             )
 
         if engine == "parallel":
-            return self._search_parallel(
+            results = self._search_parallel(
                 query,
-                max_results=count,
+                max_results=fetch_count,
                 timeout=timeout,
+            )
+            return _build_page(
+                results, offset=offset, limit=effective_limit, max_bytes=max_bytes
             )
 
         if engine not in _ENGINE_REGISTRY:
@@ -403,15 +597,18 @@ class WebSearch:
             if not fallback:
                 raise RuntimeError(msg)
             logger.info(f"{msg}; falling back to auto chain")
-            return self._search_auto(
+            results = self._search_auto(
                 query,
                 exclude={engine},
-                max_results=count,
+                max_results=fetch_count,
                 timeout=timeout,
+            )
+            return _build_page(
+                results, offset=offset, limit=effective_limit, max_bytes=max_bytes
             )
 
         try:
-            return instance.search(query, max_results=count, timeout=timeout)
+            results = instance.search(query, max_results=fetch_count, timeout=timeout)
         except Exception as e:  # noqa: BLE001
             if not fallback:
                 raise
@@ -419,12 +616,15 @@ class WebSearch:
                 f"Engine {engine!r} raised {type(e).__name__}: {e}; "
                 f"falling back to auto chain"
             )
-            return self._search_auto(
+            results = self._search_auto(
                 query,
                 exclude={engine},
-                max_results=count,
+                max_results=fetch_count,
                 timeout=timeout,
             )
+        return _build_page(
+            results, offset=offset, limit=effective_limit, max_bytes=max_bytes
+        )
 
     # ── Internal strategies ──────────────────────────────────────────────
 

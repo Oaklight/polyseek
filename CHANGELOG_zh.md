@@ -9,6 +9,14 @@ polyseek 于 hub **v0.13.0**（2026-11-10）时从 [toolregistry-hub](https://gi
 
 ### 新增
 
+- **搜索端分页（producer-side paging）**：`WebSearch.search` 新增 `offset`
+  （结果行起始偏移，0 起）、`limit`（每页行数，覆盖旧的 `count`）与
+  `max_bytes`（返回 JSON 数组的 UTF-8 字节硬上限）。结果在序列化前分页，
+  返回类型为 `SearchResultPage`（`list[SearchResult]` 子类），附带
+  `offset`、`limit`、`returned`、`next_offset`、`has_more`、`total`、
+  `max_bytes`、`byte_length`、`truncated_bytes` 元数据。`auto`、`parallel`、
+  指定引擎与回退模式均一致分页；`offset`/`limit` 校验为非负整数，现有调用
+  仍返回结果列表的头部。
 - **学术搜索（`polyseek.academics`）**：学术搜索子系统从
   `toolregistry-hub` 迁入本包。`AcademicSearch` 调度 OpenAlex 与 arXiv 引擎
   （`OpenAlexSearch`、`ArxivSearch`），保留原有的 `engine` / `count` /
