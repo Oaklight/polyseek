@@ -81,11 +81,19 @@ for paper in results:
 
 ```sh
 pip install polyseek
+pip install polyseek[server]          # + 通过 toolregistry-server 暴露 OpenAPI/MCP
+pip install polyseek[server-openapi]  # + OpenAPI/网关传输（功能 extra）
+pip install polyseek[server-mcp]      # + MCP 传输（功能 extra）
+pip install "polyseek[server-all]"    # + 全部服务端传输
 ```
 
-也可以作为 [toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) 的
-git submodule 使用，挂载在 `src/toolregistry_hub/polyseek`（Hub 负责附加 tool
-metadata，包本身保持无依赖）。
+`server-openapi` 与 `server-mcp` 是功能标记 extra：OpenAPI 与 MCP 服务运行在
+`toolregistry-server` 自带的原生实现上，这两个 extra 除 `toolregistry-server`
+外不安装任何第三方包。保留它们是为了让每种传输方式在依赖列表中清晰可见。
+
+[toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) 通过可选的
+`polyseek` / `academics` extra 使用 `polyseek`（Hub 负责附加 tool metadata，
+包本身保持无依赖）。
 
 ## 快速上手
 

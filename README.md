@@ -117,12 +117,20 @@ no key.
 
 ```sh
 pip install polyseek
+pip install polyseek[server]          # + OpenAPI/MCP exposure via toolregistry-server
+pip install polyseek[server-openapi]  # + OpenAPI/gateway transport (feature extra)
+pip install polyseek[server-mcp]      # + MCP transports (feature extra)
+pip install "polyseek[server-all]"    # + all server transports
 ```
 
-Or vendored as a git submodule of
-[toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) at
-`src/toolregistry_hub/polyseek` (the Hub attaches tool metadata itself; the
-package stays dependency-free).
+`server-openapi` and `server-mcp` are feature-marker extras: the OpenAPI and
+MCP servers run on `toolregistry-server`'s vendored native implementations,
+so they install no third-party packages beyond `toolregistry-server`. They are
+kept so each transport stays visible in the dependency list.
+
+[toolregistry-hub](https://github.com/Oaklight/toolregistry-hub) consumes
+`polyseek` through its optional `polyseek` / `academics` extras (the Hub
+attaches tool metadata itself; the package stays dependency-free).
 
 ## Quick start
 
