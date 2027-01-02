@@ -29,6 +29,16 @@ polyseek 于 hub **v0.13.0**（2026-11-10）时从 [toolregistry-hub](https://gi
   上的单个网关服务（`PORT`，默认 `8000`），不再使用三服务 Caddy 栈；
   `Caddyfile` 与 `GATEWAY_PORT` 已移除。
 
+### 修复
+
+- **独立 server 的工具元数据**：`build_registry` 现在先在
+  `@tool_metadata` 标注之后再执行
+  `registry.register(WebSearch, namespace="web")`。此前标注发生在注册之后，
+  运行时无效，导致 `web-search` 与 `web-list_engines` 没有 tags、hints 和
+  defer 标记：`--profile local` 无法禁用 `web-search`，MCP 也没有 annotations。
+  `web-list_engines` 只是本地自省，现仅带 `READ_ONLY`、不带 `NETWORK`，
+  因此 `local` profile 会禁用 `web-search` 并保留 `web-list_engines`。
+
 ## [0.14.0] - 2026-12-14
 
 ### 新增

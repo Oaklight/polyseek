@@ -84,3 +84,67 @@ def test_prepare_registry_accepts_injected_registry() -> None:
     registry = build_registry()
     app = PolyseekApp()
     assert app.prepare_registry(registry=registry) is registry
+
+
+def test_registered_tool_metadata_is_live() -> None:
+    from toolregistry import ToolTag
+    from toolregistry_server.registry_builder import PROFILE_DISABLE_REASON
+
+    from polyseek.server import build_registry
+
+    registry = build_registry()
+    search = registry.get_tool("web-search")
+    list_engines = registry.get_tool("web-list_engines")
+    assert search is not None
+    assert list_engines is not None
+
+    search_meta = search.metadata
+    assert search_meta.tags == {ToolTag.NETWORK, ToolTag.READ_ONLY}
+    assert search_meta.title == "Web Search"
+    assert search_meta.defer is False
+    assert search_meta.read_only_hint is True
+    assert search_meta.idempotent_hint is False
+    assert search_meta.open_world_hint is True
+
+    list_meta = list_engines.metadata
+    assert list_meta.tags == {ToolTag.READ_ONLY}
+    assert ToolTag.NETWORK not in list_meta.tags
+    assert list_meta.defer is True
+    assert list_meta.read_only_hint is True
+    assert list_meta.idempotent_hint is True
+    assert list_meta.open_world_hint is False
+
+    # ``--profile local`` disables network tools; list_engines is local
+    # introspection, so it must stay enabled.
+    from toolregistry_server.registry_builder import apply_profile
+
+    apply_profile(registry, "local")
+    assert registry.is_enabled("web-search") is False
+    assert registry.get_disable_reason("web-search") == PROFILE_DISABLE_REASON
+    assert registry.is_enabled("web-list_engines") is True
+    assert registry.get_disable_reason("web-list_engines") is None
+
+
+def test_narrowed_search_preserves_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typing import get_args
+    from unittest.mock import MagicMock
+
+    from toolregistry import ToolTag
+
+    from polyseek.unified import WebSearch
+
+    def fake_get_engine(self: WebSearch, name: str):
+        return MagicMock() if name == "brave" else None
+
+    monkeypatch.setattr(WebSearch, "_get_engine", fake_get_engine)
+    ws = WebSearch()
+
+    narrowed = ws.search
+    assert "brave" in get_args(narrowed.__func__.__annotations__["engine"])  # type: ignore[union-attr]
+    meta = getattr(narrowed.__func__, "__tool_metadata__", None)
+    assert meta is not None
+    assert meta["tags"] == {ToolTag.NETWORK, ToolTag.READ_ONLY}
+    assert meta["title"] == "Web Search"
+    assert meta["read_only_hint"] is True
+    assert meta["idempotent_hint"] is False
+    assert meta["open_world_hint"] is True

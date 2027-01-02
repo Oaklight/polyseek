@@ -38,6 +38,17 @@ published release of the standalone package is **0.14.0**.
   instead of the three-service Caddy stack; `Caddyfile` and `GATEWAY_PORT`
   are removed.
 
+### Fixed
+
+- **Standalone server tool metadata**: `build_registry` now applies
+  `@tool_metadata` before `registry.register(WebSearch, namespace="web")`.
+  Previously the decoration ran after registration and was a no-op, so
+  `web-search` and `web-list_engines` shipped without tags, hints or defer
+  flags: `--profile local` did not disable `web-search`, and MCP tools
+  carried no annotations. `web-list_engines` is local introspection only and
+  now carries `READ_ONLY` without `NETWORK`, so the `local` profile disables
+  `web-search` and keeps `web-list_engines` available.
+
 ## [0.16.1] - 2026-12-17
 
 ### Added
