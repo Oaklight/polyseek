@@ -24,7 +24,8 @@
 
 Polyseek is a standalone library that gives LLM agents a single, uniform
 interface to ten web-search backends: mwmbl, Marginalia, SearXNG, Brave,
-Tavily, Serper, Bright Data, Scrapeless, Reddit and GitHub. It has **zero
+Tavily, Serper, Bright Data, Scrapeless, Reddit and GitHub, plus academic
+paper search over OpenAlex and arXiv (`AcademicSearch`). It has **zero
 runtime dependencies** (pure standard library + vendored MIT-licensed
 helpers), so it installs anywhere and never forces a dependency upgrade on
 your project.
@@ -61,6 +62,25 @@ backend is tedious and rots quickly.
 | Scrapeless | `scrapeless` | `SCRAPELESS_API_KEY` | |
 | Reddit | `reddit` | — | Reddit JSON API |
 | GitHub | `github` | `GITHUB_TOKEN` (optional) | |
+
+## Academic search
+
+`AcademicSearch` dispatches to the configured academic engines (`openalex`,
+`arxiv`) with the same `engine` / `count` / `fallback` / `timeout` interface:
+
+```python
+from polyseek import AcademicSearch
+
+academic = AcademicSearch()
+results = academic.search("transformer attention", engine="auto", count=5)
+for paper in results:
+    print(paper.title, paper.url)
+```
+
+Set `ACADEMIC_SEARCH_PRIORITY` to change the engine order (default
+`openalex,arxiv`). OpenAlex works without a key via the polite pool; set
+`OPENALEX_API_KEY` and/or `OPENALEX_MAILTO` for higher limits. arXiv needs
+no key.
 
 ## Install
 
@@ -115,6 +135,9 @@ docker compose up -d
 - MCP SSE: `http://localhost:8000/sse`
 
 For a local image build: `docker compose -f compose.dev.yaml up --build`.
+
+The standalone server registers the `web` (`web-search`, `web-list_engines`)
+and `academics` (`academics-search`, `academics-list_engines`) tools.
 
 `polyseek-server` uses the `toolregistry-server` CLI: `openapi`, `mcp`,
 `gateway` and `keys` subcommands are available, including gateway
