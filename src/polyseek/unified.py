@@ -84,6 +84,46 @@ def _cut_utf8(text: str, cap: int) -> str:
     return ""
 
 
+def _trim_first_row_content(
+    result: SearchResult, max_bytes: int, skeleton_bytes: int
+) -> str | None:
+    """Return the longest prefix of ``result.content`` whose JSON row fits.
+
+    JSON escaping can make a character longer than its UTF-8 bytes (a quote,
+    backslash or newline expands), so a raw byte budget is not enough.  The
+    encoded row size is checked while binary-searching for the longest
+    UTF-8-boundary prefix that fits within *max_bytes*.
+
+    Args:
+        result: Row whose content is trimmed.
+        max_bytes: Hard cap for the whole JSON array.
+        skeleton_bytes: JSON size of the row with empty ``content``.
+
+    Returns:
+        The trimmed content, or ``None`` when no non-empty prefix fits.
+    """
+    budget = max_bytes - _MIN_JSON_ARRAY_BYTES - skeleton_bytes
+    if budget <= 0 or not result.content:
+        return None
+    upper = min(len(result.content.encode("utf-8")), budget)
+    best: str | None = None
+    low, high = 1, upper
+    while low <= high:
+        mid = (low + high) // 2
+        candidate = _cut_utf8(result.content, mid)
+        if not candidate:
+            low = mid + 1
+            continue
+        row = _result_payload(result)
+        row["content"] = candidate
+        if _MIN_JSON_ARRAY_BYTES + _json_byte_length(row) <= max_bytes:
+            best = candidate
+            low = mid + 1
+        else:
+            high = mid - 1
+    return best
+
+
 def _apply_max_bytes(
     results: list[SearchResult], max_bytes: int | None
 ) -> tuple[list[SearchResult], bool, int]:
@@ -91,7 +131,8 @@ def _apply_max_bytes(
 
     Rows are kept in order until the next one would cross the cap; trailing
     rows are dropped.  If even the first row does not fit, its ``content`` is
-    trimmed on a UTF-8 boundary so at least a head of the result is returned.
+    trimmed on a UTF-8 boundary and within the JSON-encoded byte budget so at
+    least a head of the result is returned.
 
     Returns:
         ``(kept_rows, truncated, byte_length)`` where *byte_length* is the
@@ -113,26 +154,24 @@ def _apply_max_bytes(
             continue
         truncated = True
         if not kept:
-            # Trim the first row's content to the remaining byte budget.
+            # Trim the first row's content to the remaining encoded budget.
             skeleton = _result_payload(result)
             skeleton["content"] = ""
-            budget = max_bytes - _MIN_JSON_ARRAY_BYTES - _json_byte_length(skeleton)
-            if budget > 0 and result.content:
-                trimmed = _cut_utf8(result.content, budget)
-                if trimmed:
-                    row = _result_payload(result)
-                    row["content"] = trimmed
-                    row_size = _json_byte_length(row)
-                    if _MIN_JSON_ARRAY_BYTES + row_size <= max_bytes:
-                        kept.append(
-                            SearchResult(
-                                title=result.title,
-                                url=result.url,
-                                content=trimmed,
-                                score=result.score,
-                            )
-                        )
-                        used = _MIN_JSON_ARRAY_BYTES + row_size
+            trimmed = _trim_first_row_content(
+                result, max_bytes, _json_byte_length(skeleton)
+            )
+            if trimmed:
+                row = _result_payload(result)
+                row["content"] = trimmed
+                kept.append(
+                    SearchResult(
+                        title=result.title,
+                        url=result.url,
+                        content=trimmed,
+                        score=result.score,
+                    )
+                )
+                used = _MIN_JSON_ARRAY_BYTES + _json_byte_length(row)
         break
     return kept, truncated, used
 

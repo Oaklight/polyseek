@@ -221,6 +221,19 @@ class TestMaxBytes:
         # No replacement characters from a split multi-byte sequence.
         assert "\ufffd" not in page[0].content
 
+    @pytest.mark.parametrize("char", ['"', "\\", "\n"])
+    def test_trims_first_row_with_json_escaping(self, engines, char):
+        engines["brave"] = _fake_engine(
+            [SearchResult(title="t", url="u", content=char * 500, score=1.0)]
+        )
+        page = WebSearch().search("python", engine="brave", limit=1, max_bytes=120)
+
+        assert len(page) == 1
+        assert page.truncated_bytes is True
+        assert page.byte_length <= 120
+        assert page[0].content
+        assert set(page[0].content) == {char}
+
     def test_no_cut_keeps_metadata_clean(self, engines):
         engines["brave"] = _fake_engine(_rows(2))
         page = WebSearch().search("python", engine="brave", limit=3, max_bytes=10_000)
